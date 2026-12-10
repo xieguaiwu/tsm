@@ -4,6 +4,8 @@
 tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
+- 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：①原子写/输入校验/watch 自登记/--proxy 全覆盖等 7 处修复（含 zones 坏日期永久 ACTIVE 的 GZEI 虚增漏洞）+11 鲁棒性测试 ②**GZEI v0.3.0**：421 天官方分布校准——AIR_SATURATION=25≈p90 保留；crossed_norm 入公式（权重 0.15，饱和 15；205/421 天为 0，演习日 17-90）；案例交叉验证 Justice Mission-2025（130/90）与 2026-11-03 西太静默演习（49/0）互补 ③**`tsm cable` 海缆层上线**：移植 taiwan-grayzone-monitor（MIT，README badge）fetch_cable_status → stdlib 化；MODA 官网 200 可达；实测 10 条活动故障（臺馬二號×3/三號×1、TPE 淡水 1.6km、APCN-2 淡水 58km）——马祖方向海缆全是断的，灰区重点目标全在表；快照缓存 ~/.local/share/tsm/cable_status.json。
+- 2026-12-11 Ralph 迭代 2（同行仓综合，用户指令：不发布，全部抄进本地）：
 - 2026-12-11 Ralph 迭代 2（同行仓综合，用户指令：不发布，全部抄进本地）：
   - **`tsm mnd` 新命令**：移植 madeye/taiwan-strait-monitor（MIT）fetcher+parser → stdlib 化（urllib+html.parser）；官方日報数据链路打通（需代理，直连 DNS 败）；421 天官方汇总种子已入本地 CSV（data/mnd_summary_seed.csv → ~/.local/share/tsm/mnd_daily.csv）。**GZEI v0.2.0：air_norm 优先 MND 官方 7 日均值**（crossed_median 展示不入公式），OpenSky 降为回退；index 实测 GZEI=12.9 低，confidence medium。
   - **`tsm poly` 新命令**：预测市场混合概率（Polymarket gamma 权 1.0 / Manifold 权 0.4，候选 slug 沿用 taiwan-strait-sentinel 2026-06 验证表）；快照缓存、绝不伪造数字。实测：PM 0.9%($3.6M)/Manifold 11.1% → 混合 3.8%，spread 展示。
@@ -20,7 +22,6 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 
 ## 遗留问题 / 待办
 - [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告）
-- [ ] crossed_median（逾越中线）入 GZEI 公式评估（v0.3，现仅展示）
 - [ ] 海底电缆层（grayzone-monitor 源；其仓克隆 145MB 断流，下次 --filter=blob:none）
 - [ ] GZEI 基线（25 架/5 条）30 天实跑校准（history.json + mnd CSV 已积累）
 - [ ] Sentinel-1 SAR 穿云层（v0.3 候选）

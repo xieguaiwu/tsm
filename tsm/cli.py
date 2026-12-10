@@ -46,6 +46,7 @@ def build_parser():
     za.add_argument("--source", default="", help="source URL or note")
     zr = zsub.add_parser("rm", help="remove a zone entry by name", parents=[common])
     zr.add_argument("--name", required=True)
+    add("cable", help="submarine cable fault status (MODA)")
     add("poly", help="prediction-market odds for a China-Taiwan conflict")
     sub.add_parser("version", help="print version")
     return p
@@ -76,6 +77,8 @@ def main(argv=None):
         from tsm.mnd import run
     elif args.command == "poly":
         from tsm.poly import run
+    elif args.command == "cable":
+        from tsm.cable import run
     else:
         parser.print_usage(sys.stderr)
         return 2

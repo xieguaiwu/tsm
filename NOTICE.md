@@ -20,9 +20,15 @@
 - 上游：<https://github.com/hanschn/taiwan-strait-sentinel>
 - 无许可证 = 默认版权保留；若权利人提出异议，将移除本文件所述引用。
 
+## s0914712/taiwan-grayzone-monitor — MIT License（README badge）
+
+- **代码移植**：`tsm/cable.py` 的 MODA 海缆障碍表抓取（fetch_cable_status.py）：
+  海缆名→slug 别名表、ROC 日期换算、状态判定逻辑为逐字移植；
+  HTML 解析重写为 stdlib（HTMLParser 表格遍历替代 bs4），英文描述表未移植。
+- 上游：<https://github.com/s0914712/taiwan-grayzone-monitor>
+
 ## 仅登记指针（未复制代码/数据）
 
-- `s0914712/taiwan-grayzone-monitor`（无 LICENSE；站点仓）— 灰区/海缆监视数据源，见 README 链接。
 - `Parkemoon/cross-strait-signal` — **GPL**：代码与其数据（海警花名册等）未复制，
   避免传染本仓；仅作设计参考。
 - `eskim19/taiwan-strait-tracker`（MIT）— MND 日计数据思路与 madeye 仓同源，未再复制。

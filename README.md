@@ -20,6 +20,7 @@ tsm version   # tsm 0.1.0
 | `tsm air` | 海峡 bbox 当前空情，军事/suspect 启发式分类（低置信，须人工复核）；每次运行自动登记 history.json | OpenSky 匿名 |
 | `tsm sat` | 海峡真彩卫星图下载（日期自动回溯 ≤10 天找最新有数据日） | NASA GIBS WMTS（MODIS Aqua/Terra） |
 | `tsm mnd` | **官方数据**：台国防部日報（共機/中線/共艦/公務船），本地 CSV 累计（种子含 2025-10 起 421 天官方汇总），`--days N` 控制拉最新几天 | 台湾国防部（移植 madeye/taiwan-strait-monitor，MIT） |
+| `tsm cable` | **海缆故障状态**：数位发展部 MODA 障碍表（臺馬/TPE/APG 等，含预计修复日期） | MODA 官网（移植 taiwan-grayzone-monitor，MIT） |
 | `tsm poly` | 预测市场混合概率：Polymarket（真金，权 1.0）+ Manifold（玩具，权 0.4）+ 源间 spread + 快照缓存 | gamma-api / manifold API（移植 taiwan-strait-sentinel 思路） |
 | `tsm index` | GZEI 灰区升级指数（0-100）+ 分解 + 置信度 | wx+air+mnd+zones.json 合成 |
 | `tsm watch` | 循环单行状态：`GZEI | wave_max | aircraft`，`--interval` 分钟、`--cycles` 次数 | 同上 |
