@@ -4,7 +4,7 @@
 tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
-- 2026-12-11 Ralph 迭代 4：**`tsm report` 每日简报上线**（一次聚合 MND/空情/海况/海缆/市场/GZEI 六层 + 马祖方向海缆专项过滤 + JSON 快照 ~/.local/share/tsm/reports/）；zones 自动抓航行警告探测结论：MSA/CNSS WAF 整机封锁（国内外 IP 均 403）→ 不可行，README 登记。83 tests 全绿。
+- 2026-12-11 Ralph 迭代 4：**`tsm report` 每日简报上线**（一次聚合 MND/空情/海况/海缆/市场/GZEI 六层 + 马祖方向海缆专项过滤 + JSON 快照 ~/.local/share/tsm/reports/）；zones 自动抓航行警告探测结论：MSA/CNSS WAF 整机封锁（国内外 IP 均 403）→ 不可行，README 登记。84 tests 全绿。
 - 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：
 - 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：①原子写/输入校验/watch 自登记/--proxy 全覆盖等 7 处修复（含 zones 坏日期永久 ACTIVE 的 GZEI 虚增漏洞）+11 鲁棒性测试 ②**GZEI v0.3.0**：421 天官方分布校准——AIR_SATURATION=25≈p90 保留；crossed_norm 入公式（权重 0.15，饱和 15；205/421 天为 0，演习日 17-90）；案例交叉验证 Justice Mission-2025（130/90）与 2026-11-03 西太静默演习（49/0）互补 ③**`tsm cable` 海缆层上线**：移植 taiwan-grayzone-monitor（MIT，README badge）fetch_cable_status → stdlib 化；MODA 官网 200 可达；实测 10 条活动故障（臺馬二號×3/三號×1、TPE 淡水 1.6km、APCN-2 淡水 58km）——马祖方向海缆全是断的，灰区重点目标全在表；快照缓存 ~/.local/share/tsm/cable_status.json。
 - 2026-12-11 Ralph 迭代 2（同行仓综合，用户指令：不发布，全部抄进本地）：
