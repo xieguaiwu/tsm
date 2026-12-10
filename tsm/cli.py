@@ -22,9 +22,12 @@ def build_parser():
 
     sub.add_parser("wx", help="14-day sea-state forecast + amphibious window table")
     sub.add_parser("air", help="current aircraft over the strait (OpenSky, anonymous)")
-    sub.add_parser("sat", help="download today's truecolor satellite image (NASA GIBS)")
+    sp_sat = sub.add_parser("sat", help="download truecolor satellite image (NASA GIBS)")
+    sp_sat.add_argument("--date", default=None, help="YYYY-MM-DD; default: newest available")
+    sp_watch = sub.add_parser("watch", help="loop wx+air+index every N minutes")
+    sp_watch.add_argument("--interval", type=int, default=30, help="minutes between cycles (default 30)")
+    sp_watch.add_argument("--cycles", type=int, default=0, help="number of cycles; 0 = infinite")
     sub.add_parser("index", help="compute Gray-Zone Escalation Index (GZEI)")
-    sub.add_parser("watch", help="loop wx+air+index every N minutes")
     sub.add_parser("version", help="print version")
     return p
 
