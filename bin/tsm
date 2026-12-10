@@ -1,0 +1,4 @@
+#!/bin/sh
+# tsm launcher — absolute path, no PATH assumptions
+export PYTHONPATH="$HOME/tsm${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 "$HOME/tsm/tsm/cli.py" "$@"

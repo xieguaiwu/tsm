@@ -1,0 +1,29 @@
+# CONTEXT_FOR_NEXT_AGENT.md
+
+## 项目当前状态
+tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
+
+## 最后一次完成的工作
+- 2026-12-11：v0.1.0 全量实现。28 pytest 全绿；`tsm wx/air/sat/index/watch` 真网验证。
+- sat 管线关键事实：VIIRS_SNPP truecolor 已停更（GIBS caps：截至 2026-11-02）→ 候选层 MODIS_Aqua（主力）/MODIS_Terra（扫描缺口多）；WMTS EPSG:4326 250m TMS，z=4 为 18°/tile（20×10），deg=18/2^(z-4)；z=6 2×2 tile 拼接（需 Pillow，缺则存散块 jpeg）；日期回溯 ≤10 天；黑砖判据=均值亮度 <8（Pillow）或 <15KB（无 Pillow）。
+- GIBS WMS 端点对本场景返回全黑砖，勿再用；WMTS REST 无扩展名 → 404 纯文本；VIIRS_* png 400 "FORMAT invalid"。
+- OpenSky 匿名可用（~35 架/次，本次 0 军机 0 suspect——分类启发式置信度低）。
+- Open-Meteo Marine 14 天预报仅前 9-10 天有浪高，之后 null（渲染为 `--`）。
+- GZEI 基线校准数据点：2026-12-11 冬季 GZEI=1.1 低（wave 2.1-4.2m prohibitive、air 0 军机、12 月窗口 0.5/9）。
+
+## 遗留问题 / 待办
+- [ ] zones.json 手工登记流（v0.2：抓中国海事局航行警告自动化）
+- [ ] ADIZ 日度历史数据接入（g0vTaiwanADIZ 或台国防部英文日报）→ air_norm 改用 7 日滚动
+- [ ] GZEI 基线（25 架/5 条）30 天实跑校准
+- [ ] 海底电缆层（Gray Zone Monitor 源）
+- [ ] 观察样本：PLA 演习档期 3-5 月（Joint Sword/Strait Thunder 均 4 月）
+
+## 远程资源
+无远程依赖（全部免鉴权公网 API）。网络走本机 clash（127.0.0.1:7897），urllib 自动读 env proxy 或 `--proxy`。
+
+## 知识图谱
+- graphify-out/: 不存在（<10 源文件，按协议属可选）
+- 最后更新: 2026-12-11
+
+## 最后更新时间
+2026-12-11 01:28
