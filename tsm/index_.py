@@ -15,9 +15,10 @@ from pathlib import Path
 from tsm import air, geo, mnd, wx
 from tsm.sources import SourceUnavailable
 
-# weights — mirrored from docs/formula.md v0.1.0
-W = {"air": 0.45, "naval": 0.25, "sea": 0.20, "month": 0.10}
-AIR_SATURATION = 25      # aircraft
+# weights — mirrored from docs/formula.md v0.3.0 (421-day MND calibration)
+W = {"air": 0.40, "crossed": 0.15, "naval": 0.20, "sea": 0.15, "month": 0.10}
+AIR_SATURATION = 25      # ≈ p90 of 421 official days (mean 8.8, p90 23, max 130)
+CROSSED_SATURATION = 15  # median-line sorties; 205/421 days are 0, exercise days 17-90
 NAVAL_SATURATION = 5     # active zones
 ZONES_PATH = Path.home() / ".local/share/tsm/zones.json"
 
@@ -54,13 +55,14 @@ def load_zones(proxy=None) -> int | None:
 
 
 def compute(components: dict) -> dict:
-    """Pure function. components keys: air_norm, naval_notam_norm,
+    """Pure function. components keys: air_norm, crossed_norm, naval_notam_norm,
     sea_state_invasion_favor, month_factor (0-1 floats) + zones_present,
     air_fallback bools."""
     zones_ok = bool(components.get("zones_present"))
     parts = {}
     for name, raw in (
         ("air_norm", components.get("air_norm")),
+        ("crossed_norm", components.get("crossed_norm")),
         ("naval_notam_norm", components.get("naval_notam_norm")),
         ("sea_state_invasion_favor", components.get("sea_state_invasion_favor")),
         ("month_factor", components.get("month_factor")),
@@ -78,7 +80,7 @@ def compute(components: dict) -> dict:
 
 
 def _wkey(part_name: str) -> str:
-    return {"air_norm": "air", "naval_notam_norm": "naval",
+    return {"air_norm": "air", "crossed_norm": "crossed", "naval_notam_norm": "naval",
             "sea_state_invasion_favor": "sea", "month_factor": "month"}[part_name]
 
 
@@ -88,8 +90,10 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
     # air: prefer official MND daily counts, then OpenSky history, then live snapshot
     mroll = mnd.rolling(window=7)
     air_fallback = True
+    crossed_norm = 0.0
     if mroll["days"] >= 3:
         air_norm = mroll["aircraft"] / AIR_SATURATION
+        crossed_norm = mroll["crossed_median"] / CROSSED_SATURATION
         air_fallback = False
         notes.append(f"[OK] air: MND official 7d mean {mroll['aircraft']:.1f} sorties, "
                      f"crossed-median {mroll['crossed_median']:.1f} (over {mroll['days']} csv days)")
@@ -149,6 +153,7 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
     month = datetime.now().month
     components = {
         "air_norm": clamp01(air_norm) if air_norm is not None else 0.0,
+        "crossed_norm": clamp01(crossed_norm),
         "naval_notam_norm": naval_norm,
         "sea_state_invasion_favor": sea_favor,
         "month_factor": geo.MONTH_WINDOW_SCORES[month] / 9.0,
