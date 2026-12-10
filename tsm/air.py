@@ -56,7 +56,10 @@ def record(states: list[dict], path: Path | None = None) -> int:
     days.append(entry)
     days = sorted(days, key=lambda d: d["date"])[-90:]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"days": days}, ensure_ascii=False), encoding="utf-8")
+    # atomic write: crash mid-write must not corrupt history
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"days": days}, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
     return len(days)
 
 

@@ -17,8 +17,13 @@ def one_cycle(proxy=None) -> str:
     # air
     military = suspect = total = None
     try:
-        summary = air.summarize(air.parse_states(air.fetch_states(proxy=proxy)))
+        states = air.parse_states(air.fetch_states(proxy=proxy))
+        summary = air.summarize(states)
         military, suspect, total = summary["military"], summary["suspect"], summary["total"]
+        try:
+            air.record(states)  # watch runs feed the 7d history too
+        except OSError:
+            pass
     except SourceUnavailable:
         pass
     # sea state max wave today

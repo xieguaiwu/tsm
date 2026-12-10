@@ -117,6 +117,11 @@ def run(args) -> int:
 
     date_str = getattr(args, "date", None) or date.today().isoformat()
     try:
+        date.fromisoformat(date_str)
+    except ValueError:
+        print(f"[FAIL] --date must be YYYY-MM-DD, got: {date_str}")
+        return 2
+    try:
         dest, used = save_image(STRAIT_BBOX, date_str, proxy=args.proxy)
     except Exception as e:
         print(f"[FAIL] GIBS download failed: {e}")

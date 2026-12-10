@@ -29,6 +29,12 @@ def _save(zones: list[dict], path: Path | None) -> None:
 
 
 def add(name: str, end_date: str, source: str = "", path: Path | None = None) -> int:
+    # validate end_date: a malformed date would count as ACTIVE forever
+    # (string compare "garbage" >= "0000" is True)
+    try:
+        datetime.strptime(end_date, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(f"end_date must be YYYY-MM-DD, got: {end_date}")
     zones = load_all(path)
     zones = [z for z in zones if z.get("name") != name]
     zones.append({"name": name, "end_date": end_date, "source": source})
@@ -67,7 +73,11 @@ def run(args) -> int:
         if not (args.name and args.end):
             print("[FAIL] zones add needs --name and --end YYYY-MM-DD")
             return 2
-        n = add(args.name, args.end, args.source or "")
+        try:
+            n = add(args.name, args.end, args.source or "")
+        except ValueError as e:
+            print(f"[FAIL] {e}")
+            return 2
         print(f"[OK] zone added; register now holds {n} entries")
         return 0
     if args.zones_cmd == "rm":

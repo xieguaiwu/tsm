@@ -185,11 +185,14 @@ def upsert_csv(rows: list[dict], path: Path | None = None) -> int:
         existing[r["date"]] = r
     ordered = sorted(existing.values(), key=lambda d: d["date"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
+    # atomic write: crash mid-write must not corrupt the register
+    tmp = path.with_suffix(".csv.tmp")
+    with tmp.open("w", encoding="utf-8") as f:
         f.write(CSV_HEADER)
         for d in ordered:
             f.write(f"{d['date']},{d['aircraft_total']},{d['crossed_median']},"
                     f"{d['entered_adiz']},{d['vessels_naval']},{d['vessels_official']}\n")
+    tmp.replace(path)
     return len(ordered)
 
 
@@ -211,6 +214,7 @@ def fetch_latest(n_days: int = 3, proxy=None) -> list[dict]:
     """Fetch newest n_days reports from MND site. Returns parsed dicts."""
     from tsm.sources import http_get
 
+    n_days = max(1, min(int(n_days), 30))
     list_html = http_get(LIST_URL, proxy=proxy).decode("utf-8", "replace")
     entries = parse_list_page(list_html)[:n_days]
     out = []

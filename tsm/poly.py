@@ -44,7 +44,11 @@ def fetch_polymarket(proxy=None) -> dict | None:
         try:
             prices = m.get("outcomePrices")
             if isinstance(prices, str):
-                prices = json.loads(prices)
+                try:
+                    prices = json.loads(prices)
+                except json.JSONDecodeError:
+                    # some Gamma responses give "0.93,0.07" plain
+                    prices = prices.split(",")
             yes = float(prices[0])
         except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
             continue
@@ -97,7 +101,9 @@ def load_snapshot(path: Path | None = None) -> dict | None:
 def save_snapshot(snap: dict, path: Path | None = None) -> None:
     path = path or SNAPSHOT_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
 
 
 def gather(proxy=None) -> dict:
