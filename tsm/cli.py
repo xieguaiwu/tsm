@@ -28,6 +28,15 @@ def build_parser():
     sp_watch.add_argument("--interval", type=int, default=30, help="minutes between cycles (default 30)")
     sp_watch.add_argument("--cycles", type=int, default=0, help="number of cycles; 0 = infinite")
     sub.add_parser("index", help="compute Gray-Zone Escalation Index (GZEI)")
+    sp_z = sub.add_parser("zones", help="manage the manual NOTAM/exercise register")
+    zsub = sp_z.add_subparsers(dest="zones_cmd", required=True)
+    zl = zsub.add_parser("list", help="list registered zones")
+    za = zsub.add_parser("add", help="add a zone entry")
+    za.add_argument("--name", required=True)
+    za.add_argument("--end", required=True, help="end date YYYY-MM-DD")
+    za.add_argument("--source", default="", help="source URL or note")
+    zr = zsub.add_parser("rm", help="remove a zone entry by name")
+    zr.add_argument("--name", required=True)
     sub.add_parser("version", help="print version")
     return p
 
@@ -51,6 +60,8 @@ def main(argv=None):
         from tsm.index_ import run
     elif args.command == "watch":
         from tsm.watch import run
+    elif args.command == "zones":
+        from tsm.zones import run
     else:
         parser.print_usage(sys.stderr)
         return 2

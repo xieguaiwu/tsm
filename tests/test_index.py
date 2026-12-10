@@ -46,3 +46,19 @@ def test_clamping():
 
 def test_level_thresholds():
     assert idx.compute(_comp(air=0.7, month=0.5, sea=0.5))["level"] == "中低"
+
+
+def test_air_fallback_drops_confidence():
+    from tsm import index_ as idx
+    out = idx.compute({"air_norm": 0.5, "naval_notam_norm": 0.0,
+                       "sea_state_invasion_favor": 0.5, "month_factor": 0.5,
+                       "zones_present": True, "air_fallback": True})
+    assert out["confidence"] == "low"
+
+
+def test_medium_confidence_needs_zones_and_history():
+    from tsm import index_ as idx
+    out = idx.compute({"air_norm": 0.0, "naval_notam_norm": 0.0,
+                       "sea_state_invasion_favor": 0.0, "month_factor": 0.0,
+                       "zones_present": True, "air_fallback": False})
+    assert out["confidence"] == "medium"

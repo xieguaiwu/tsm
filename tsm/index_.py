@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """tsm index — Gray-Zone Escalation Index (GZEI).
 
-Formula is pre-registered in docs/formula.md (v0.1.0). Weights live there,
+Formula is pre-registered in docs/formula.md (v0.1.1). Weights live there,
 not here. This module: pure computation + assembly from live sources.
 
 Level names use the fixed vocabulary: 低 / 中低 / 中 / 高 / 极高.
@@ -55,7 +55,8 @@ def load_zones(proxy=None) -> int | None:
 
 def compute(components: dict) -> dict:
     """Pure function. components keys: air_norm, naval_notam_norm,
-    sea_state_invasion_favor, month_factor (0-1 floats) + zones_present bool."""
+    sea_state_invasion_favor, month_factor (0-1 floats) + zones_present,
+    air_fallback bools."""
     zones_ok = bool(components.get("zones_present"))
     parts = {}
     for name, raw in (
@@ -70,7 +71,9 @@ def compute(components: dict) -> dict:
         parts[name] = {"value": clamp01(raw or 0.0), "weight": W[_wkey(name)], "status": "OK"}
     total = sum(p["weight"] * p["value"] for p in parts.values())
     gzei = round(100.0 * total, 1)
-    confidence = "medium" if zones_ok else "low"
+    zones_ok = bool(components.get("zones_present"))
+    air_fallback = bool(components.get("air_fallback"))
+    confidence = "medium" if (zones_ok and not air_fallback) else "low"
     return {"gzei": gzei, "level": level_of(gzei), "parts": parts, "confidence": confidence}
 
 
@@ -82,16 +85,25 @@ def _wkey(part_name: str) -> str:
 def gather(proxy=None) -> tuple[dict, list[str]]:
     """Collect components from live sources. Returns (components, notes)."""
     notes: list[str] = []
-    # air
-    air_norm = 0.0
-    try:
-        payload = air.fetch_states(proxy=proxy)
-        states = air.parse_states(payload)
-        summary = air.summarize(states)
-        air_norm = (summary["military"] + summary["suspect"]) / AIR_SATURATION
-        notes.append(f"[OK] air: {summary['military']} military / {summary['suspect']} suspect of {summary['total']}")
-    except SourceUnavailable as e:
-        notes.append(f"[WARN] air unavailable: {e}")
+    # air: 7-day rolling mean from history.json; fall back to live snapshot
+    roll = air.rolling_avg(window=7)
+    if roll["days"] >= 3:
+        air_norm = roll["military_plus_suspect"] / AIR_SATURATION
+        notes.append(f"[OK] air: 7d rolling mean {roll['military_plus_suspect']:.1f} "
+                     f"over {roll['days']} recorded days")
+    else:
+        air_norm = 0.0
+        notes.append(f"[WARN] air history thin ({roll['days']}<3 days) — fallback to live snapshot")
+        try:
+            payload = air.fetch_states(proxy=proxy)
+            states = air.parse_states(payload)
+            summary = air.summarize(states)
+            air.record(states)
+            air_norm = (summary["military"] + summary["suspect"]) / AIR_SATURATION
+            notes.append(f"[OK] air live: {summary['military']} military / "
+                         f"{summary['suspect']} suspect of {summary['total']}")
+        except SourceUnavailable as e:
+            notes.append(f"[WARN] air unavailable: {e}")
     # sea state: calm-day ratio in next 14 days
     sea_favor = 0.0
     try:
@@ -132,6 +144,7 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
         "sea_state_invasion_favor": sea_favor,
         "month_factor": geo.MONTH_WINDOW_SCORES[month] / 9.0,
         "zones_present": zones_ok,
+        "air_fallback": roll["days"] < 3,
     }
     return components, notes
 

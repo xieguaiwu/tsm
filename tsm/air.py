@@ -11,7 +11,10 @@ military-looking traffic for human review. Sources of the hint tables:
 Registered in docs/formula.md. Confidence: low — verify by eye.
 """
 
+import json
 import re
+from datetime import date as _date
+from pathlib import Path
 
 from tsm import geo
 from tsm.sources import SourceUnavailable, http_get_json
@@ -33,6 +36,45 @@ MIL_CALLSIGN_HINTS = ("RCH", "SENTRY", "DRAGON", "JANET", "BOLT", "MAGMA",
                       "RAMPAGE", "PLA", "CSH", "CAP", "AV", "FJ", "XJ", "AR", "BD", "BG")
 
 NUMERIC_CALLSIGN = re.compile(r"^\d{3,4}$")
+
+HISTORY_PATH = Path.home() / ".local/share/tsm/history.json"
+
+
+def record(states: list[dict], path: Path | None = None) -> int:
+    """Append today's counts to history.json (dedupe by date, keep 90 days).
+    Returns number of days stored after update."""
+    path = path or HISTORY_PATH
+    summary = summarize(states)
+    entry = {"date": _date.today().isoformat(),
+             "military": summary["military"], "suspect": summary["suspect"],
+             "total": summary["total"]}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        days = [d for d in (data.get("days") or []) if d.get("date") != entry["date"]]
+    except (OSError, json.JSONDecodeError):
+        days = []
+    days.append(entry)
+    days = sorted(days, key=lambda d: d["date"])[-90:]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"days": days}, ensure_ascii=False), encoding="utf-8")
+    return len(days)
+
+
+def rolling_avg(path: Path | None = None, window: int = 7) -> dict:
+    """Mean of (military+suspect) and total over the last `window` stored days.
+    Returns {'days': n, 'military_plus_suspect': float, 'total': float}.
+    Empty history -> {'days': 0, ...}."""
+    path = path or HISTORY_PATH
+    try:
+        days = (json.loads(path.read_text(encoding="utf-8")).get("days") or [])[-window:]
+    except (OSError, json.JSONDecodeError):
+        days = []
+    if not days:
+        return {"days": 0, "military_plus_suspect": 0.0, "total": 0.0}
+    n = len(days)
+    ms = sum(d.get("military", 0) + d.get("suspect", 0) for d in days) / n
+    tot = sum(d.get("total", 0) for d in days) / n
+    return {"days": n, "military_plus_suspect": ms, "total": tot}
 
 
 def parse_states(payload: dict) -> list[dict]:
@@ -116,6 +158,11 @@ def run(args) -> int:
         print(f"[WARN] OpenSky unavailable: {e}")
         return 0
     states = parse_states(payload)
+    stored = record(states)
+    summary = summarize(states)
+    roll = rolling_avg(window=7)
+    print(f"[OK] history: {stored} days stored; 7d mean military+suspect "
+          f"{roll['military_plus_suspect']:.1f}")
     print(render(states))
     print("Classification is heuristic, low confidence — not an intelligence product.")
     return 0
