@@ -16,19 +16,28 @@ def build_parser():
         prog="tsm",
         description="Taiwan Strait Monitor — public-data CLI (key-free).",
     )
+    # --proxy accepted both globally and after the subcommand
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--proxy", default=None,
+                        help="HTTP proxy, e.g. http://127.0.0.1:7897. Default: read env.")
     p.add_argument("--proxy", default=None,
                    help="HTTP proxy, e.g. http://127.0.0.1:7897. Default: read env.")
     sub = p.add_subparsers(dest="command", required=True)
 
+    def add(name, help=None, **kw):
+        return sub.add_parser(name, help=help, parents=[common], **kw)
+
     sub.add_parser("wx", help="14-day sea-state forecast + amphibious window table")
-    sub.add_parser("air", help="current aircraft over the strait (OpenSky, anonymous)")
-    sp_sat = sub.add_parser("sat", help="download truecolor satellite image (NASA GIBS)")
+    add("air", help="current aircraft over the strait (OpenSky, anonymous)")
+    sp_sat = add("sat", help="download truecolor satellite image (NASA GIBS)")
     sp_sat.add_argument("--date", default=None, help="YYYY-MM-DD; default: newest available")
-    sp_watch = sub.add_parser("watch", help="loop wx+air+index every N minutes")
+    sp_watch = add("watch", help="loop wx+air+index every N minutes")
     sp_watch.add_argument("--interval", type=int, default=30, help="minutes between cycles (default 30)")
     sp_watch.add_argument("--cycles", type=int, default=0, help="number of cycles; 0 = infinite")
-    sub.add_parser("index", help="compute Gray-Zone Escalation Index (GZEI)")
-    sp_z = sub.add_parser("zones", help="manage the manual NOTAM/exercise register")
+    add("index", help="compute Gray-Zone Escalation Index (GZEI)")
+    sp_mnd = add("mnd", help="official ROC MND daily PLA counts")
+    sp_mnd.add_argument("--days", type=int, default=3, help="how many latest reports to fetch")
+    sp_z = add("zones", help="manage the manual NOTAM/exercise register")
     zsub = sp_z.add_subparsers(dest="zones_cmd", required=True)
     zl = zsub.add_parser("list", help="list registered zones")
     za = zsub.add_parser("add", help="add a zone entry")
@@ -37,6 +46,7 @@ def build_parser():
     za.add_argument("--source", default="", help="source URL or note")
     zr = zsub.add_parser("rm", help="remove a zone entry by name")
     zr.add_argument("--name", required=True)
+    add("poly", help="prediction-market odds for a China-Taiwan conflict")
     sub.add_parser("version", help="print version")
     return p
 
@@ -62,6 +72,10 @@ def main(argv=None):
         from tsm.watch import run
     elif args.command == "zones":
         from tsm.zones import run
+    elif args.command == "mnd":
+        from tsm.mnd import run
+    elif args.command == "poly":
+        from tsm.poly import run
     else:
         parser.print_usage(sys.stderr)
         return 2

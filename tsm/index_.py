@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from tsm import air, geo, wx
+from tsm import air, geo, mnd, wx
 from tsm.sources import SourceUnavailable
 
 # weights — mirrored from docs/formula.md v0.1.0
@@ -85,25 +85,34 @@ def _wkey(part_name: str) -> str:
 def gather(proxy=None) -> tuple[dict, list[str]]:
     """Collect components from live sources. Returns (components, notes)."""
     notes: list[str] = []
-    # air: 7-day rolling mean from history.json; fall back to live snapshot
-    roll = air.rolling_avg(window=7)
-    if roll["days"] >= 3:
-        air_norm = roll["military_plus_suspect"] / AIR_SATURATION
-        notes.append(f"[OK] air: 7d rolling mean {roll['military_plus_suspect']:.1f} "
-                     f"over {roll['days']} recorded days")
+    # air: prefer official MND daily counts, then OpenSky history, then live snapshot
+    mroll = mnd.rolling(window=7)
+    air_fallback = True
+    if mroll["days"] >= 3:
+        air_norm = mroll["aircraft"] / AIR_SATURATION
+        air_fallback = False
+        notes.append(f"[OK] air: MND official 7d mean {mroll['aircraft']:.1f} sorties, "
+                     f"crossed-median {mroll['crossed_median']:.1f} (over {mroll['days']} csv days)")
     else:
-        air_norm = 0.0
-        notes.append(f"[WARN] air history thin ({roll['days']}<3 days) — fallback to live snapshot")
-        try:
-            payload = air.fetch_states(proxy=proxy)
-            states = air.parse_states(payload)
-            summary = air.summarize(states)
-            air.record(states)
-            air_norm = (summary["military"] + summary["suspect"]) / AIR_SATURATION
-            notes.append(f"[OK] air live: {summary['military']} military / "
-                         f"{summary['suspect']} suspect of {summary['total']}")
-        except SourceUnavailable as e:
-            notes.append(f"[WARN] air unavailable: {e}")
+        roll = air.rolling_avg(window=7)
+        if roll["days"] >= 3:
+            air_norm = roll["military_plus_suspect"] / AIR_SATURATION
+            notes.append(f"[OK] air: OpenSky 7d rolling mean {roll['military_plus_suspect']:.1f} "
+                         f"over {roll['days']} recorded days (MND csv thin)")
+        else:
+            air_norm = 0.0
+            notes.append(f"[WARN] no MND csv and air history thin ({roll['days']}<3 days) "
+                         "— fallback to live snapshot")
+            try:
+                payload = air.fetch_states(proxy=proxy)
+                states = air.parse_states(payload)
+                summary = air.summarize(states)
+                air.record(states)
+                air_norm = (summary["military"] + summary["suspect"]) / AIR_SATURATION
+                notes.append(f"[OK] air live: {summary['military']} military / "
+                             f"{summary['suspect']} suspect of {summary['total']}")
+            except SourceUnavailable as e:
+                notes.append(f"[WARN] air unavailable: {e}")
     # sea state: calm-day ratio in next 14 days
     sea_favor = 0.0
     try:
@@ -144,7 +153,7 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
         "sea_state_invasion_favor": sea_favor,
         "month_factor": geo.MONTH_WINDOW_SCORES[month] / 9.0,
         "zones_present": zones_ok,
-        "air_fallback": roll["days"] < 3,
+        "air_fallback": air_fallback,
     }
     return components, notes
 

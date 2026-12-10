@@ -4,6 +4,11 @@
 tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
+- 2026-12-11 Ralph 迭代 2（同行仓综合，用户指令：不发布，全部抄进本地）：
+  - **`tsm mnd` 新命令**：移植 madeye/taiwan-strait-monitor（MIT）fetcher+parser → stdlib 化（urllib+html.parser）；官方日報数据链路打通（需代理，直连 DNS 败）；421 天官方汇总种子已入本地 CSV（data/mnd_summary_seed.csv → ~/.local/share/tsm/mnd_daily.csv）。**GZEI v0.2.0：air_norm 优先 MND 官方 7 日均值**（crossed_median 展示不入公式），OpenSky 降为回退；index 实测 GZEI=12.9 低，confidence medium。
+  - **`tsm poly` 新命令**：预测市场混合概率（Polymarket gamma 权 1.0 / Manifold 权 0.4，候选 slug 沿用 taiwan-strait-sentinel 2026-06 验证表）；快照缓存、绝不伪造数字。实测：PM 0.9%($3.6M)/Manifold 11.1% → 混合 3.8%，spread 展示。
+  - 许可纪律：MIT 仓照抄并记 NOTICE.md；无 LICENSE 仓（sentinel）只用思想+slug、代码重写；**GPL 仓（cross-strait-signal）零复制**（海警花名册等数据不碰）；grayzone-monitor 克隆损坏未用（145MB 断流，下次 --filter=blob:none）。
+  - `--proxy` 改为父子两级参数（子命令后也能带）。46→53 tests 全绿。
 - 2026-12-11 Ralph 迭代 1：GZEI v0.1.1（air_norm 改近 7 登记日滚动均值，history.json 90 天，<3 天回退快照+置信度降 low）；新增 `tsm zones list/add/rm`（手工登记管理）；+11 测试共 39 全绿。真网：index 走回退路径（GZEI=2.9 低）、air 已登记 1 天历史、zones add/list/rm 全链路通过。
 - ADIZ 数据源调查结论：typingmonk/Taiwan_ADIZ_alerts（停 2021-01）、stacie0217/Taiwan-ADIZ-Violation-Tracker（停 2024-08，data/ 仅剩 gdp csv）→ 皆不可用，需自建抓取（台国防部英文日报）。
 - 2026-12-11 初建：v0.1.0 全量实现。28 pytest 全绿；`tsm wx/air/sat/index/watch` 真网验证。
@@ -14,10 +19,12 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - GZEI 基线校准数据点：2026-12-11 冬季 GZEI=1.1 低（wave 2.1-4.2m prohibitive、air 0 军机、12 月窗口 0.5/9）。
 
 ## 遗留问题 / 待办
-- [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告，v0.2 候选）
-- [ ] ADIZ 历史接入：开源库均断更，需自建（台国防部英文日报 24h 架次统计）
-- [ ] GZEI 基线（25 架/5 条）30 天实跑校准（history.json 已开始积累）
-- [ ] 海底电缆层（Gray Zone Monitor 源）
+- [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告）
+- [ ] crossed_median（逾越中线）入 GZEI 公式评估（v0.3，现仅展示）
+- [ ] 海底电缆层（grayzone-monitor 源；其仓克隆 145MB 断流，下次 --filter=blob:none）
+- [ ] GZEI 基线（25 架/5 条）30 天实跑校准（history.json + mnd CSV 已积累）
+- [ ] Sentinel-1 SAR 穿云层（v0.3 候选）
+- [ ] mnd-pla-tracker 的 OCR 路径（逐架次坐标；现用 zone 质心足够）
 - [ ] 观察样本：PLA 演习档期 3-5 月（Joint Sword/Strait Thunder 均 4 月）
 
 ## 远程资源
@@ -28,4 +35,4 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - 最后更新: 2026-12-11
 
 ## 最后更新时间
-2026-12-11 01:45
+2026-12-11 02:20
