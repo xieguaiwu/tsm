@@ -30,6 +30,9 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - [ ] mnd-pla-tracker 的 OCR 路径（逐架次坐标；现用 zone 质心足够）
 - [ ] 观察样本：PLA 演习档期 3-5 月（Joint Sword/Strait Thunder 均 4 月）
 
+## 定时任务
+- systemd user `tsm-report.timer`：每天 09:00 跑 `tsm report`（走 clash 代理），快照落 ~/.local/share/tsm/reports/。2026-12-11 装设，首跑成功（exit 0）。
+
 ## 远程资源
 无远程依赖（全部免鉴权公网 API）。网络走本机 clash（127.0.0.1:7897），urllib 自动读 env proxy 或 `--proxy`。
 
