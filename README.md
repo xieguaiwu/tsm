@@ -22,6 +22,7 @@ tsm version   # tsm 0.1.0
 | `tsm mnd` | **官方数据**：台国防部日報（共機/中線/共艦/公務船），本地 CSV 累计（种子含 2025-10 起 421 天官方汇总），`--days N` 控制拉最新几天 | 台湾国防部（移植 madeye/taiwan-strait-monitor，MIT） |
 | `tsm cable` | **海缆故障状态**：数位发展部 MODA 障碍表（臺馬/TPE/APG 等，含预计修复日期） | MODA 官网（移植 taiwan-grayzone-monitor，MIT） |
 | `tsm poly` | 预测市场混合概率：Polymarket（真金，权 1.0）+ Manifold（玩具，权 0.4）+ 源间 spread + 快照缓存 | gamma-api / manifold API（移植 taiwan-strait-sentinel 思路） |
+| `tsm report` | **每日简报**：一次聚合 MND/空情/海况/海缆/市场/GZEI + JSON 快照存档（`--no-save` 跳过） | 全部源 |
 | `tsm index` | GZEI 灰区升级指数（0-100）+ 分解 + 置信度 | wx+air+mnd+zones.json 合成 |
 | `tsm watch` | 循环单行状态：`GZEI | wave_max | aircraft`，`--interval` 分钟、`--cycles` 次数 | 同上 |
 | `tsm zones list/add/rm` | 管理手工禁航区/演训登记（`--name --end YYYY-MM-DD --source`） | zones.json |

@@ -36,3 +36,8 @@ def test_sat_date_default_is_none():
 def test_mnd_days_default_3():
     args = build_parser().parse_args(["mnd"])
     assert args.days == 3
+
+
+def test_report_accepts_proxy_and_nosave():
+    args = build_parser().parse_args(["report", "--no-save", "--proxy", "http://x:1"])
+    assert args.no_save is True and args.proxy == "http://x:1"

@@ -48,6 +48,8 @@ def build_parser():
     zr.add_argument("--name", required=True)
     add("cable", help="submarine cable fault status (MODA)")
     add("poly", help="prediction-market odds for a China-Taiwan conflict")
+    sp_rep = add("report", help="daily brief: all layers + GZEI + JSON snapshot")
+    sp_rep.add_argument("--no-save", action="store_true", help="skip JSON snapshot")
     sub.add_parser("version", help="print version")
     return p
 
@@ -79,6 +81,8 @@ def main(argv=None):
         from tsm.poly import run
     elif args.command == "cable":
         from tsm.cable import run
+    elif args.command == "report":
+        from tsm.report import run
     else:
         parser.print_usage(sys.stderr)
         return 2
