@@ -1,54 +1,57 @@
+[**English**](#) | [**中文版**](README_zh.md)
+
 # tsm — Taiwan Strait Monitor
 
-台湾海峡公开数据监测 CLI。零 key、零第三方运行时依赖（可选 Pillow 用于卫星图拼接）。
-GZEI 是启发式合成指标，非情报产品。
+A key-free, zero-dependency CLI that aggregates **public, unauthenticated data sources** on the Taiwan Strait into a daily situation picture: official ROC MND sortie counts, live air traffic, sea-state windows, submarine-cable faults, prediction-market odds — plus a pre-registered composite **Gray-Zone Escalation Index (GZEI)**.
 
-## 安装
+> GZEI is a heuristic composite index, **not an intelligence product**.
+
+## Commands
+
+| Command | What it does | Source (no key needed) |
+|---|---|---|
+| `tsm report` | **Daily brief**: all layers at once + GZEI + JSON snapshot | all |
+| `tsm mnd` | **Official** daily PLA counts (sorties, median-line crossings, naval/official vessels); local CSV register seeded with 421 days of official aggregates (2025-10 → today) | ROC MND daily reports |
+| `tsm wx` | 14-day max wave heights at 5 strait points + month-by-month amphibious window table (April best, October second) | Open-Meteo Marine |
+| `tsm air` | Live aircraft over the strait, heuristic military/suspect classification (low confidence, verify by eye) | OpenSky (anonymous) |
+| `tsm sat` | Truecolor satellite image with automatic date walk-back (≤10 days) | NASA GIBS WMTS (MODIS Aqua/Terra) |
+| `tsm cable` | Submarine cable fault table (Tamsui/Matsu landings incl.) | MODA fault status page |
+| `tsm poly` | Blended conflict odds: Polymarket (real money, w=1.0) + Manifold (play, w=0.4), per-source spread, snapshot cache — never invents a number | Gamma API / Manifold API |
+| `tsm index` | GZEI 0-100 + component breakdown + confidence | wx + air + mnd + zones |
+| `tsm zones` | Manual register of NOTAM/exercise zones (list/add/rm) | local zones.json |
+| `tsm watch` | Loop one-line status every N minutes | — |
+
+## Install
 
 ```sh
-ln -sf ~/tsm/bin/tsm ~/.local/bin/tsm
-tsm version   # tsm 0.1.0
+git clone https://github.com/xieguaiwu/tsm.git && cd tsm
+ln -sf "$PWD/bin/tsm" ~/.local/bin/tsm   # launcher sets PYTHONPATH for you
+tsm version                              # tsm 0.1.0
+python3 -m pytest tests/ -q              # 84 tests
 ```
 
-测试：`cd ~/tsm && python3 -m pytest tests/ -q`（28 个测试）。
+Runtime deps: **Python 3.10+ stdlib only**. Optional: Pillow (satellite image stitching), pytest (tests). `--proxy http://host:port` is accepted before or after every subcommand; env `http_proxy`/`https_proxy` honored by default.
 
-## 命令
-
-| 命令 | 作用 | 数据源（免鉴权） |
-|---|---|---|
-| `tsm wx` | 海峡 5 点 × 14 天逐日最大浪高表 + 月度两栖窗口表（4 月最优/10 月次优，文献常量） | Open-Meteo Marine |
-| `tsm air` | 海峡 bbox 当前空情，军事/suspect 启发式分类（低置信，须人工复核）；每次运行自动登记 history.json | OpenSky 匿名 |
-| `tsm sat` | 海峡真彩卫星图下载（日期自动回溯 ≤10 天找最新有数据日） | NASA GIBS WMTS（MODIS Aqua/Terra） |
-| `tsm mnd` | **官方数据**：台国防部日報（共機/中線/共艦/公務船），本地 CSV 累计（种子含 2025-10 起 421 天官方汇总），`--days N` 控制拉最新几天 | 台湾国防部（移植 madeye/taiwan-strait-monitor，MIT） |
-| `tsm cable` | **海缆故障状态**：数位发展部 MODA 障碍表（臺馬/TPE/APG 等，含预计修复日期） | MODA 官网（移植 taiwan-grayzone-monitor，MIT） |
-| `tsm poly` | 预测市场混合概率：Polymarket（真金，权 1.0）+ Manifold（玩具，权 0.4）+ 源间 spread + 快照缓存 | gamma-api / manifold API（移植 taiwan-strait-sentinel 思路） |
-| `tsm report` | **每日简报**：一次聚合 MND/空情/海况/海缆/市场/GZEI + JSON 快照存档（`--no-save` 跳过） | 全部源 |
-| `tsm index` | GZEI 灰区升级指数（0-100）+ 分解 + 置信度 | wx+air+mnd+zones.json 合成 |
-| `tsm watch` | 循环单行状态：`GZEI | wave_max | aircraft`，`--interval` 分钟、`--cycles` 次数 | 同上 |
-| `tsm zones list/add/rm` | 管理手工禁航区/演训登记（`--name --end YYYY-MM-DD --source`） | zones.json |
-
-全局 `--proxy http://127.0.0.1:7897`；缺省读 http_proxy/https_proxy 环境变量。
-
-## GZEI 公式（预注册 v0.1.0）
+## GZEI formula (pre-registered, data-calibrated)
 
 `GZEI = 100 × (0.40·air_norm + 0.15·crossed_norm + 0.20·naval_notam_norm + 0.15·sea_state_invasion_favor + 0.10·month_factor)`
 
-- `air_norm`：**优先 ROC MND 官方日报 aircraft_total 近 7 日均值 / 25**（cap 1）；无 MND 数据回退 OpenSky 近 7 登记日均值；再无回退当日快照（置信度逐级降 low）（v0.2.0）。25 ≈ 421 天官方分布 p90。
-- `crossed_norm`：MND 逾越中线（crossed_median）近 7 日均值 / 15（cap 1）；205/421 天为 0，演习日 17–90——海峡专属阶跃信号（v0.3.0）。
-- `naval_notam_norm`：`~/.local/share/tsm/zones.json` 活跃禁航/演训条目 / 5（cap 1）。文件缺失 → 该项 UNAVAIL、置信度降 low。模板已生成。
-- `sea_state_invasion_favor`：14 天预报 calm（<1.25 m）日占比。
-- `month_factor`：月度窗口常量 / 9。
-- 阈值：`<30 低 | <50 中低 | <70 中 | <85 高 | ≥85 极高`。
+- `air_norm`: MND daily sorties, 7-day mean / 25 (25 ≈ p90 of 421 official days; mean 8.8, p90 23, max 130). Falls back to OpenSky history, then live snapshot (confidence drops).
+- `crossed_norm`: MND median-line crossings, 7-day mean / 15. 205 of 421 official days are zero; exercise days run 17–90 — a strait-specific step signal.
+- `naval_notam_norm`: active NOTAM/exercise-zone entries / 5 (user-maintained register).
+- `sea_state_invasion_favor`: fraction of next 14 forecast days with waves < 1.25 m.
+- `month_factor`: literature-derived month window (northeast monsoon Oct–Mar gives 2–3 m seas; typhoon season Jun–Aug; April is the standard optimum).
+- Levels: `<30 low | <50 elevated | <70 medium | <85 high | ≥85 extreme`. Every weight change must bump the version in `docs/formula.md` — code only mirrors it.
 
-权重、饱和点、阈值与文献依据全部在 `docs/formula.md`（改权重须升版本）。
+## Credits & licenses
 
-## 致谢与许可
+The MND scraper/parser and the 421-day data seed are ported from [madeye/taiwan-strait-monitor](https://github.com/madeye/taiwan-strait-monitor) (MIT). The cable layer is ported from [s0914712/taiwan-grayzone-monitor](https://github.com/s0914712/taiwan-grayzone-monitor) (MIT). The prediction-market design follows [taiwan-strait-sentinel](https://github.com/hanschn/taiwan-strait-sentinel) (ideas + verified slugs; code rewritten). Full attribution: [NOTICE.md](NOTICE.md). GPL-licensed sources were **not** copied.
 
-MND 抓取器与历史数据种子移植自 `madeye/taiwan-strait-monitor`（MIT）；预测市场聚合设计来自 `taiwan-strait-sentinel`。完整登记见 `NOTICE.md`。
+## Known limits
 
-## 已知限制（v0.3.0）
+- `air` classification is heuristic (callsign/typecode tables) — false positives/negatives; OpenSky anonymous tier is rate-limited (HTTP 429 → graceful skip).
+- `sat` depends on GIBS lag (1–3 days) and MODIS daily coverage (Terra has swath gaps); stitching needs Pillow.
+- China MSA notices are WAF-blocked from overseas IPs → zones stay manual (`tsm zones add`).
+- GZEI baselines (25 sorties / 5 zones) will be recalibrated after 30 days of live accumulation.
 
-- air 分类是启发式呼叫号/机型表，误报漏报并存；OpenSky 匿名限速（429 → [WARN] 降级）。
-- sat 依赖 GIBS 数据滞后（1-3 天）与 MODIS 当日覆盖（Terra 存在扫描缺口）；拼接需 Pillow，缺则存散块。
-- zones.json 用 `tsm zones add --name X --end YYYY-MM-DD --source URL` 登记（来源：中国海事局航行警告、PLA 东部战区公告）。
-- 待办（v0.3 候选）：`crossed_median`（逾越中线）入公式评估、海底电缆地图层（grayzone-monitor 源）、SkyFi 付费任务拍摄提示位、GZEI 基线 30 天实跑校准、Sentinel-1 SAR 穿云层。
+[**中文版**](README_zh.md)
