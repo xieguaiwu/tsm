@@ -111,6 +111,7 @@ def test_detect_locale_ignores_c_posix(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("LANG", "C")
     monkeypatch.setattr(i18n.locale, "getlocale", lambda: (None, None))
+    monkeypatch.setattr(i18n.locale, "getdefaultlocale", lambda: (None, None))
     assert i18n._detect_locale_system() == ""
 
 
