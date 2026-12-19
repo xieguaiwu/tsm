@@ -132,7 +132,7 @@ jobs:
           cp -R dist/tsm stage/tsm
           cp -R dist_gui/TSM.app stage/TSM.app
           cp dist/HOW-TO-RUN.txt stage/HOW-TO-RUN.txt
-          ditto -c -k --sequesterRsrc stage "tsm-v${VER}-macos-${AN}.zip"
+          ditto -c -k --sequesterRsrc stage "dist/tsm-v${VER}-macos-${AN}.zip"
           ls -la dist
 
       - name: Upload workflow artifacts (always)
