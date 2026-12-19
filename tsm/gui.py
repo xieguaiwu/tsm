@@ -499,7 +499,11 @@ class TsmGui:
                         self.set_status(f"error: {err}", error=True)
                 else:
                     on_done(res)
-                    self.set_status("done")
+                    # on_done callbacks may set a specific (and possibly
+                    # level-colored) status; keep "done" only for the ones
+                    # that leave the busy text untouched.
+                    if self._status_text == busy:
+                        self.set_status("done")
 
             try:
                 self.root.after(0, deliver)

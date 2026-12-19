@@ -53,7 +53,13 @@ jobs:
         run: |
           set -e
           ./dist/tsm version
+          # hard assert: packaged seed must actually land in a fresh data dir
+          # (guards against --collect-all silently skipping package data)
+          TSM_DATA_DIR=$(mktemp -d)
           ./dist/tsm zones list
+          lines=$(wc -l < "$TSM_DATA_DIR/mnd_daily.csv")
+          echo "seeded mnd_daily.csv lines: $lines"
+          test "$lines" -ge 400 || { echo "seed CSV missing/truncated"; exit 1; }
 
       # ---- Windows packaging -------------------------------------------------
       - name: Package Windows zip
@@ -87,7 +93,13 @@ jobs:
         shell: pwsh
         run: |
           dist\tsm.exe version
+          # hard assert: packaged seed must actually land in a fresh data dir
+          $env:TSM_DATA_DIR = Join-Path $env:TEMP ([System.Guid]::NewGuid().ToString())
           dist\tsm.exe zones list
+          $csv = Join-Path $env:TSM_DATA_DIR 'mnd_daily.csv'
+          $lines = (Get-Content $csv | Measure-Object -Line).Lines
+          Write-Output "seeded mnd_daily.csv lines: $lines"
+          if ($lines -lt 400) { throw "seed CSV missing/truncated ($lines lines)" }
           if (-not (Test-Path dist\tsm-gui.exe)) { throw "tsm-gui.exe missing" }
 
       # ---- macOS packaging ---------------------------------------------------

@@ -373,9 +373,10 @@ def normalize_lang(value) -> str | None:
     if not isinstance(value, str):
         return None
     v = value.strip().lower().replace("_", "-")
-    if not v:
+    if not v or not v.startswith("zh"):
         return None
-    if "hant" in v or any(k in v for k in ("tw", "hk", "mo")):
+    if "hant" in v or any(k in v.replace("zh-", "").replace("zh", "")
+                          for k in ("tw", "hk", "mo")):
         return ZH_TW
     if v.startswith("zh"):
         return ZH_CN

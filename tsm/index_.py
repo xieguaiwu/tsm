@@ -94,28 +94,29 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
         air_norm = mroll["aircraft"] / AIR_SATURATION
         crossed_norm = mroll["crossed_median"] / CROSSED_SATURATION
         air_fallback = False
-        notes.append(f"[OK] air: MND official 7d mean {mroll['aircraft']:.1f} sorties, "
-                     f"crossed-median {mroll['crossed_median']:.1f} (over {mroll['days']} csv days)")
+        notes.append(tr(f"[OK] air: MND official 7d mean {mroll['aircraft']:.1f} sorties, "
+                     f"crossed-median {mroll['crossed_median']:.1f} (over {mroll['days']} csv days)"))
     else:
         roll = air.rolling_avg(window=7)
         if roll["days"] >= 3:
             air_norm = roll["military_plus_suspect"] / AIR_SATURATION
-            notes.append(f"[OK] air: OpenSky 7d rolling mean {roll['military_plus_suspect']:.1f} "
-                         f"over {roll['days']} recorded days (MND csv thin)")
+            notes.append(tr(f"[OK] air: OpenSky 7d rolling mean {roll['military_plus_suspect']:.1f} "
+                         f"over {roll['days']} recorded days (MND csv thin)"))
         else:
             air_norm = 0.0
-            notes.append(f"[WARN] no MND csv and air history thin ({roll['days']}<3 days) "
-                         "— fallback to live snapshot")
+            notes.append(tr("[WARN] no MND csv and air history thin ")
+                         + f"({roll['days']}<3 days) — fallback to live snapshot")
             try:
                 payload = air.fetch_states(proxy=proxy)
                 states = air.parse_states(payload)
                 summary = air.summarize(states)
                 air.record(states)
                 air_norm = (summary["military"] + summary["suspect"]) / AIR_SATURATION
-                notes.append(f"[OK] air live: {summary['military']} military / "
-                             f"{summary['suspect']} suspect of {summary['total']}")
+                notes.append(tr(f"[OK] air live: {summary['military']} military / "
+                             f"{summary['suspect']} suspect of {summary['total']}"))
             except SourceUnavailable as e:
-                notes.append(f"[WARN] air unavailable: {e}")
+                # raw exception text stays outside tr() (untrusted tail, W3)
+                notes.append(tr("[WARN] air unavailable: ") + str(e))
     # sea state: calm-day ratio in next 14 days
     sea_favor = 0.0
     try:
@@ -134,22 +135,22 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
                 if max(waves) < 1.25:
                     calm_days += 1
             sea_favor = calm_days / total_days if total_days else 0.0
-            notes.append(f"[OK] wx: calm days {calm_days}/{total_days}")
+            notes.append(tr(f"[OK] wx: calm days {calm_days}/{total_days}"))
         else:
-            notes.append("[WARN] wx unavailable: all points failed")
+            notes.append(tr("[WARN] wx unavailable: all points failed"))
     except SourceUnavailable as e:
-        notes.append("[WARN] wx unavailable: " + str(e))
+        notes.append(tr("[WARN] wx unavailable: ") + str(e))
     # zones
     n_zones = load_zones()
     if n_zones is None:
-        notes.append(f"[WARN] zones file missing: {paths.zones_path()} "
-                     "(naval component UNAVAIL)")
+        notes.append(tr("[WARN] zones file missing: ") + str(paths.zones_path())
+                     + " " + tr("(naval component UNAVAIL)"))
         naval_norm = None
         zones_ok = False
     else:
         naval_norm = n_zones / NAVAL_SATURATION
         zones_ok = True
-        notes.append(f"[OK] zones: {n_zones} active")
+        notes.append(tr(f"[OK] zones: {n_zones} active"))
     month = datetime.now().month
     components = {
         "air_norm": clamp01(air_norm) if air_norm is not None else 0.0,
@@ -164,7 +165,9 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
 
 
 def render(out: dict, notes: list[str]) -> str:
-    lines = [tr(n) for n in notes]
+    # notes are localized at construction; raw tails (exceptions, paths) must
+    # NOT be re-run through tr() here (word map would hit untrusted text).
+    lines = list(notes)
     lines.append(tr(f"GZEI = {out['gzei']:.1f}  level: {out['level']}  "
                     f"confidence: {out['confidence']}"))
     for name, p in out["parts"].items():
