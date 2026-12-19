@@ -160,7 +160,18 @@ def parse_detail_page(html: str) -> dict:
 
 
 def _seed_text() -> str | None:
-    """Seed CSV shipped inside the package (works from wheel/sdist/repo)."""
+    """Seed CSV shipped inside the package (works from wheel/sdist/repo).
+
+    Primary source: tsm/seed_data.py module constant (plain bytecode —
+    bundled by PyInstaller deterministically on every Python version).
+    Fallback: importlib.resources data file (kept for wheel/dev parity).
+    """
+    try:
+        from tsm.seed_data import SEED_CSV
+        if SEED_CSV:
+            return SEED_CSV
+    except Exception:
+        pass
     try:
         res = _resource_files("tsm").joinpath(SEED_RESOURCE)
         if res.is_file():
