@@ -105,6 +105,8 @@ def test_detect_locale_reads_posix_env(monkeypatch):
 
 
 def test_detect_locale_ignores_c_posix(monkeypatch):
+    # pin platform so win32-registry / darwin-defaults branches don't fire
+    monkeypatch.setattr(i18n.sys, "platform", "linux")
     for k in ("LC_ALL", "LC_CTYPE", "LANG"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("LANG", "C")
@@ -113,6 +115,7 @@ def test_detect_locale_ignores_c_posix(monkeypatch):
 
 
 def test_detect_locale_falls_back_to_locale_module(monkeypatch):
+    monkeypatch.setattr(i18n.sys, "platform", "linux")
     for k in ("LC_ALL", "LC_CTYPE", "LANG"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(i18n.locale, "getlocale",
