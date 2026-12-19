@@ -128,8 +128,11 @@ jobs:
           Data is saved to ~/Library/Application Support/tsm .
           No account, no API keys, public data only. MIT license.
           EOF
-          ditto -c -k --sequesterRsrc dist/tsm dist_gui/TSM.app dist/HOW-TO-RUN.txt \
-            "tsm-v${VER}-macos-${AN}.zip"
+          mkdir -p stage
+          cp -R dist/tsm stage/tsm
+          cp -R dist_gui/TSM.app stage/TSM.app
+          cp dist/HOW-TO-RUN.txt stage/HOW-TO-RUN.txt
+          ditto -c -k --sequesterRsrc stage "tsm-v${VER}-macos-${AN}.zip"
           ls -la dist
 
       - name: Upload workflow artifacts (always)
