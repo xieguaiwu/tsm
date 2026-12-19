@@ -56,7 +56,7 @@ jobs:
           ./dist/tsm version
           # hard assert: packaged seed must actually land in a fresh data dir
           # (guards against --collect-all silently skipping package data)
-          TSM_DATA_DIR=$(mktemp -d)
+          export TSM_DATA_DIR=$(mktemp -d)   # export: bare assignment is invisible to the child process
           ./dist/tsm zones list
           lines=$(wc -l < "$TSM_DATA_DIR/mnd_daily.csv")
           echo "seeded mnd_daily.csv lines: $lines"
