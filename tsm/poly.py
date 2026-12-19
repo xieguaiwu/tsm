@@ -14,9 +14,7 @@ import json
 import time
 from pathlib import Path
 
-from tsm import sources
-
-SNAPSHOT_PATH = Path.home() / ".local/share/tsm/markets.json"
+from tsm import paths, sources
 
 POLY_SLUGS = [
     "china-x-taiwan-military-clash-before-2027",
@@ -91,7 +89,7 @@ def blend(sources_found: list[dict]) -> float | None:
 
 
 def load_snapshot(path: Path | None = None) -> dict | None:
-    path = path or SNAPSHOT_PATH
+    path = path or paths.markets_path()
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -99,7 +97,7 @@ def load_snapshot(path: Path | None = None) -> dict | None:
 
 
 def save_snapshot(snap: dict, path: Path | None = None) -> None:
-    path = path or SNAPSHOT_PATH
+    path = path or paths.markets_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")

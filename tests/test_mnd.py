@@ -83,8 +83,20 @@ def test_csv_upsert_and_rolling(tmp_path):
     assert mnd.load_csv(p)[rows[0]["date"]]["aircraft_total"] == 3
 
 
+def test_ensure_seeded_bootstraps_package_seed(tmp_path):
+    """First-run bootstrap: packaged seed -> register, idempotent."""
+    p = tmp_path / "mnd_daily.csv"
+    if not mnd.ensure_seeded(p):
+        pytest.skip("seed resource not packaged")
+    assert p.exists()
+    data = mnd.load_csv(p)
+    assert len(data) >= 400  # 421 official days
+    assert all(len(k) == 10 and k[4] == "-" for k in data)  # ISO dates
+    assert mnd.ensure_seeded(p) is False  # never overwrites an existing register
+
+
 def test_load_seed_csv_matches_shape(tmp_path):
-    seed = Path(__file__).parent.parent / "data" / "mnd_summary_seed.csv"
+    seed = Path(mnd.__file__).parent / "data" / "mnd_summary_seed.csv"
     if not seed.exists():
         pytest.skip("seed not present")
     data = mnd.load_csv(seed)

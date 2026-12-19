@@ -14,11 +14,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin  # noqa: F401 (kept for parity with upstream)
 
-from tsm import sources
+from tsm import paths, sources
 from tsm.sources import SourceUnavailable
 
 MODA_URL = "https://moda.gov.tw/major-policies/subseacable/fault/1749"
-STATUS_PATH = Path.home() / ".local/share/tsm/cable_status.json"
 
 # ── Cable Name → Slug Mapping (verbatim port from upstream, MIT) ──
 CABLE_NAME_TO_SLUG = {
@@ -191,7 +190,7 @@ def parse_faults(html: str) -> list[dict]:
 
 
 def load_status(path: Path | None = None) -> dict | None:
-    path = path or STATUS_PATH
+    path = path or paths.cable_status_path()
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -216,11 +215,12 @@ def run(args) -> int:
     active = [f for f in faults if f["status"] == "fault"]
     snap = {"updated_at": datetime.now().isoformat(),
             "source": "數位發展部 海纜障礙狀況", "faults": faults}
-    STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STATUS_PATH.with_suffix(".json.tmp")
+    status_path = paths.cable_status_path()
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = status_path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(STATUS_PATH)
-    print(f"[OK] {len(faults)} entries, {len(active)} active faults -> {STATUS_PATH}")
+    tmp.replace(status_path)
+    print(f"[OK] {len(faults)} entries, {len(active)} active faults -> {status_path}")
     print(render(faults))
     return 0
 

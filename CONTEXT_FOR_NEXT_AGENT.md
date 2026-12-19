@@ -4,6 +4,7 @@
 tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
+- 2026-12-11 Phase 1 跨平台移植（Windows/macOS）：①新 `tsm/paths.py` 数据目录抽象（TSM_DATA_DIR env 最高优先；Win=%LOCALAPPDATA%/tsm、macOS=~/Library/Application Support/tsm、Linux=XDG 或 ~/.local/share/tsm 布局不变不迁移），7 处硬编码全换 call-time 解析助手 ②全库 open()/read_text/write_text 已显式 encoding=utf-8（审计通过）+ cli.main 开头 stdout/stderr reconfigure utf-8 errors=replace（try/except）③新 `tsm/__main__.py`（py -m tsm 全平台）+ pyproject.toml（零 runtime deps、requires-python>=3.10、[project.scripts] tsm=tsm.cli:main、动态版本）；**种子 CSV 方案：data/mnd_summary_seed.csv git mv 进包 tsm/data/，importlib.resources 读取，cli.main 首跑 ensure_seeded() 播种（绝不覆盖已有登记，map_image 列归一化为 6 列）**；venv 实测 pip install 后 `tsm version` 可用、TSM_DATA_DIR 首跑自动播种 421 天 ④README EN+zh 三平台安装节 + 数据目录落点表 ⑤新 .github/workflows/validate.yml：matrix [ubuntu/windows/macos]×[3.11,3.12]，PYTHONIOENCODING=utf-8 兜底，pytest+CLI smoke+console script 冒烟。92 tests 全绿（+8：test_paths.py 7 条 + 种子播种 1 条；test_poly 2 处改 env 隔离）。commit 待 push。
 - 2026-12-11 Ralph 迭代 4：**`tsm report` 每日简报上线**（一次聚合 MND/空情/海况/海缆/市场/GZEI 六层 + 马祖方向海缆专项过滤 + JSON 快照 ~/.local/share/tsm/reports/）；zones 自动抓航行警告探测结论：MSA/CNSS WAF 整机封锁（国内外 IP 均 403）→ 不可行，README 登记。84 tests 全绿。
 - 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：
 - 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：①原子写/输入校验/watch 自登记/--proxy 全覆盖等 7 处修复（含 zones 坏日期永久 ACTIVE 的 GZEI 虚增漏洞）+11 鲁棒性测试 ②**GZEI v0.3.0**：421 天官方分布校准——AIR_SATURATION=25≈p90 保留；crossed_norm 入公式（权重 0.15，饱和 15；205/421 天为 0，演习日 17-90）；案例交叉验证 Justice Mission-2025（130/90）与 2026-11-03 西太静默演习（49/0）互补 ③**`tsm cable` 海缆层上线**：移植 taiwan-grayzone-monitor（MIT，README badge）fetch_cable_status → stdlib 化；MODA 官网 200 可达；实测 10 条活动故障（臺馬二號×3/三號×1、TPE 淡水 1.6km、APCN-2 淡水 58km）——马祖方向海缆全是断的，灰区重点目标全在表；快照缓存 ~/.local/share/tsm/cable_status.json。
@@ -23,7 +24,8 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - GZEI 基线校准数据点：2026-12-11 冬季 GZEI=1.1 低（wave 2.1-4.2m prohibitive、air 0 军机、12 月窗口 0.5/9）。
 
 ## 遗留问题 / 待办
-- [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告）
+- [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告）——已判定不可行（WAF）
+- [ ] Phase 2 候选：Sentinel-1 SAR 穿云层（ supervisor 已否决本轮做 SAR，留待后续任务书）
 - [ ] 海底电缆层（grayzone-monitor 源；其仓克隆 145MB 断流，下次 --filter=blob:none）
 - [ ] GZEI 基线（25 架/5 条）30 天实跑校准（history.json + mnd CSV 已积累）
 - [ ] Sentinel-1 SAR 穿云层（v0.3 候选）
@@ -41,4 +43,4 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - 最后更新: 2026-12-11
 
 ## 最后更新时间
-2026-12-11 02:20
+2026-12-11（Phase 1 跨平台移植后）

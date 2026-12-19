@@ -7,8 +7,8 @@
 - **代码移植**：`tsm/mnd.py` 的 MND 抓取/解析（fetcher.py + parser.py 的正则提取表、
   ROC 日期换算、区域质心表），移植时重写为 Python stdlib（urllib + html.parser），
   去除 requests/bs4/lxml 依赖；正则提取表为逐字移植。
-- **数据种子**：`data/mnd_summary_seed.csv` 复制自其 `data/summary.csv`
-  （2025-10-01 → 2026-12-10，421 天官方日報汇总）。
+- **数据种子**：`tsm/data/mnd_summary_seed.csv` 复制自其 `data/summary.csv`
+  （2025-10-01 → 2026-12-10，421 天官方日報汇总；随包分发，首跑自动播种到数据目录）。
 - 上游：<https://github.com/madeye/taiwan-strait-monitor>
 - 许可证全文随本仓 `NOTICE.md` 引用：MIT。
 

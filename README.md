@@ -23,14 +23,41 @@ A key-free, zero-dependency CLI that aggregates **public, unauthenticated data s
 
 ## Install
 
+All platforms: **Python 3.10+ stdlib only** (optional: Pillow for satellite stitching, pytest for tests). `--proxy http://host:port` is accepted before or after every subcommand; env `http_proxy`/`https_proxy` honored by default.
+
+**Linux / macOS** — any of:
+
 ```sh
 git clone https://github.com/xieguaiwu/tsm.git && cd tsm
-ln -sf "$PWD/bin/tsm" ~/.local/bin/tsm   # launcher sets PYTHONPATH for you
-tsm version                              # tsm 0.1.0
-python3 -m pytest tests/ -q              # 84 tests
+pip install .            # or: pipx install ~/tsm  →  `tsm` on PATH
+# or without installing:
+python3 -m tsm version
+# or the zero-PIF launcher (sets PYTHONPATH for you):
+ln -sf "$PWD/bin/tsm" ~/.local/bin/tsm && tsm version
 ```
 
-Runtime deps: **Python 3.10+ stdlib only**. Optional: Pillow (satellite image stitching), pytest (tests). `--proxy http://host:port` is accepted before or after every subcommand; env `http_proxy`/`https_proxy` honored by default.
+**Windows** — `py` (Python launcher) ships with python.org installs:
+
+```bat
+git clone https://github.com/xieguaiwu/tsm.git && cd tsm
+py -m tsm version
+pip install .            # then use `tsm` directly
+```
+
+The console reconfigure handles UTF-8 output automatically; if your terminal still shows mojibake, run `chcp 65001` once per session.
+
+**Data directory** (all JSON/CSV registers, satellite images, report snapshots):
+
+| Platform | Default location |
+|---|---|
+| Linux | `~/.local/share/tsm/` (or `$XDG_DATA_HOME/tsm`) |
+| macOS | `~/Library/Application Support/tsm/` |
+| Windows | `%LOCALAPPDATA%\\tsm\` |
+| any (override) | `$TSM_DATA_DIR` — highest priority, e.g. `TSM_DATA_DIR=/tmp/tsmx tsm index` |
+
+First run seeds the MND register with 421 days of official daily aggregates (packaged, no network needed); existing registers are never overwritten.
+
+Tests: `python3 -m pytest tests/ -q` (92 tests).
 
 ## GZEI formula (pre-registered, data-calibrated)
 

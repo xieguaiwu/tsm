@@ -8,12 +8,9 @@ prediction markets, GZEI. Saves a JSON snapshot for history.
 import json
 import time
 from datetime import date, datetime
-from pathlib import Path
 
-from tsm import air, cable, geo, mnd, poly, wx, index_ as idx
+from tsm import air, cable, geo, mnd, paths, poly, wx, index_ as idx
 from tsm.sources import SourceUnavailable
-
-SNAPSHOT_DIR = Path.home() / ".local/share/tsm/reports"
 
 
 def _matsu_or_strait_cables(faults: list[dict]) -> list[str]:
@@ -109,8 +106,9 @@ def run(args) -> int:
     brief = gather(proxy=args.proxy)
     print(render(brief))
     if not args.no_save:
-        SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
-        dest = SNAPSHOT_DIR / f"{date.today().isoformat()}.json"
+        snapshot_dir = paths.reports_dir()
+        snapshot_dir.mkdir(parents=True, exist_ok=True)
+        dest = snapshot_dir / f"{date.today().isoformat()}.json"
         brief["saved_at"] = time.time()
         tmp = dest.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(brief, ensure_ascii=False, indent=1), encoding="utf-8")

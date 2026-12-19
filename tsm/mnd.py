@@ -14,10 +14,11 @@ import json
 import re
 from datetime import datetime
 from html.parser import HTMLParser
+from importlib.resources import files as _resource_files
 from pathlib import Path
 from urllib.parse import urljoin
 
-from tsm import sources
+from tsm import paths, sources
 from tsm.sources import SourceUnavailable
 
 BASE_URL = "https://www.mnd.gov.tw"
@@ -25,8 +26,8 @@ LIST_URL = ("https://www.mnd.gov.tw/PublishTable.aspx"
             "?Types=%E5%8D%B3%E6%99%82%E8%BB%8D%E4%BA%8B%E5%8B%95%E6%85%8B"
             "&title=%E5%9C%8B%E9%98%B2%E6%B6%88%E6%81%AF")
 
-DATA_PATH = Path.home() / ".local/share/tsm/mnd_daily.csv"
 CSV_HEADER = "date,aircraft_total,crossed_median,entered_adiz,vessels_naval,vessels_official\n"
+SEED_RESOURCE = "data/mnd_summary_seed.csv"  # packaged 421-day official seed
 
 # ported from scraper/parser.py (MIT) — zone centroids for region labels
 ZONE_CENTROIDS = {
@@ -157,8 +158,45 @@ def parse_detail_page(html: str) -> dict:
     }
 
 
+def _seed_text() -> str | None:
+    """Seed CSV shipped inside the package (works from wheel/sdist/repo)."""
+    try:
+        res = _resource_files("tsm").joinpath(SEED_RESOURCE)
+        if res.is_file():
+            return res.read_text(encoding="utf-8")
+    except Exception:
+        pass
+    return None
+
+
+def ensure_seeded(path: Path | None = None) -> bool:
+    """First-run bootstrap: copy the packaged 421-day official seed into the
+    register when it does not exist yet. Returns True if seeding happened.
+    Never overwrites an existing register."""
+    path = path or paths.mnd_csv()
+    if path.exists():
+        return False
+    text = _seed_text()
+    if not text:
+        return False
+    # normalize to the 6-column register header (seed carries a legacy
+    # trailing map_image column from upstream)
+    rows = [CSV_HEADER.strip()]
+    for line in text.strip().splitlines()[1:]:
+        parts = line.split(",")
+        if len(parts) >= 6 and re.match(r"\d{4}-\d{2}-\d{2}$", parts[0]):
+            rows.append(",".join(parts[:6]))
+    if len(rows) < 2:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".csv.tmp")
+    tmp.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return True
+
+
 def load_csv(path: Path | None = None) -> dict[str, dict]:
-    path = path or DATA_PATH
+    path = path or paths.mnd_csv()
     out: dict[str, dict] = {}
     try:
         lines = path.read_text(encoding="utf-8").strip().splitlines()[1:]
@@ -179,7 +217,7 @@ def load_csv(path: Path | None = None) -> dict[str, dict]:
 
 
 def upsert_csv(rows: list[dict], path: Path | None = None) -> int:
-    path = path or DATA_PATH
+    path = path or paths.mnd_csv()
     existing = load_csv(path)
     for r in rows:
         existing[r["date"]] = r
@@ -240,7 +278,7 @@ def run(args) -> int:
     if reports:
         total = upsert_csv(reports)
         print(f"[OK] upserted {len(reports)} reports; register now {total} days "
-              f"({DATA_PATH})")
+              f"({paths.mnd_csv()})")
         for r in reports:
             print(f"  {r['date']}  共機{r['aircraft_total']} 架次 "
                   f"(中線 {r['crossed_median']}) 共艦{r['vessels_naval']} "

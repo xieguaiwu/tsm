@@ -54,13 +54,36 @@ def build_parser():
     return p
 
 
+def _reconfigure_streams() -> None:
+    """Force UTF-8 stdio so Chinese output survives cp936/cp1252 consoles.
+    Best-effort: old Pythons or exotic streams may not support reconfigure."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+def _bootstrap_seed() -> None:
+    """First run: copy the packaged 421-day MND seed into the register so
+    GZEI's air component is meaningful immediately. Never overwrites."""
+    try:
+        from tsm import mnd
+        mnd.ensure_seeded()
+    except Exception:
+        pass
+
+
 def main(argv=None):
+    _reconfigure_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
+    _bootstrap_seed()
 
     if args.command == "version":
         cmd_version(args)
         return 0
+
 
     # Wired in later tasks; missing modules fail loudly, not silently.
     if args.command == "wx":

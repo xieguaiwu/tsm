@@ -1,0 +1,36 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / py${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      # Windows consoles default to cp936/cp1252; force UTF-8 for CLI smoke
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test deps
+        run: python -m pip install pytest
+      - name: Unit tests
+        run: python -m pytest tests/ -q
+      - name: CLI smoke (module entry)
+        run: |
+          python -m tsm version
+          python -m tsm zones list
+      - name: CLI smoke (console script)
+        run: |
+          python -m pip install .
+          tsm version

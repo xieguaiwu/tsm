@@ -10,11 +10,11 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from tsm.index_ import ZONES_PATH
+from tsm import paths
 
 
 def load_all(path: Path | None = None) -> list[dict]:
-    path = path or ZONES_PATH
+    path = path or paths.zones_path()
     try:
         return json.loads(path.read_text(encoding="utf-8")).get("zones") or []
     except (OSError, json.JSONDecodeError):
@@ -22,7 +22,7 @@ def load_all(path: Path | None = None) -> list[dict]:
 
 
 def _save(zones: list[dict], path: Path | None) -> None:
-    path = path or ZONES_PATH
+    path = path or paths.zones_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"zones": zones}, ensure_ascii=False, indent=1),
                     encoding="utf-8")

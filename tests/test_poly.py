@@ -41,7 +41,7 @@ def test_fetch_manifold_parses(monkeypatch):
 
 
 def test_gather_saves_and_recovers_snapshot(monkeypatch, tmp_path):
-    monkeypatch.setattr(poly, "SNAPSHOT_PATH", tmp_path / "markets.json")
+    monkeypatch.setenv("TSM_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(poly, "fetch_polymarket", lambda proxy=None: {"name": "Polymarket", "kind": "real", "prob": 0.07, "volume": 1, "question": "q", "url": "u"})
     monkeypatch.setattr(poly, "fetch_manifold", lambda proxy=None: None)
     snap = poly.gather()
@@ -53,7 +53,7 @@ def test_gather_saves_and_recovers_snapshot(monkeypatch, tmp_path):
 
 
 def test_gather_unavailable_never_fakes(monkeypatch, tmp_path):
-    monkeypatch.setattr(poly, "SNAPSHOT_PATH", tmp_path / "none.json")
+    monkeypatch.setenv("TSM_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(poly, "fetch_polymarket", lambda proxy=None: None)
     monkeypatch.setattr(poly, "fetch_manifold", lambda proxy=None: None)
     snap = poly.gather()

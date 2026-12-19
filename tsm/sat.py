@@ -16,9 +16,8 @@ paths printed. Heuristic no-data check without Pillow: every tile < 15 KB.
 from datetime import date, timedelta
 from pathlib import Path
 
-from tsm import sources
+from tsm import paths, sources
 
-DEFAULT_OUTDIR = Path.home() / ".local/share/tsm/sat"
 LAYER_CANDIDATES = [  # first hit wins; VIIRS_SNPP stopped 2026-11-02 per GIBS caps
     "MODIS_Aqua_CorrectedReflectance_TrueColor",
     "MODIS_Terra_CorrectedReflectance_TrueColor",
@@ -80,7 +79,7 @@ def fetch_day(bbox, date_str: str, z: int = 6, proxy=None):
 
 def save_image(bbox, date_str: str, outdir: Path | None = None, proxy=None, z: int = 6):
     """Walk back up to 10 days for usable data. Returns (path, used_date)."""
-    outdir = Path(outdir or DEFAULT_OUTDIR)
+    outdir = Path(outdir or paths.sat_dir())
     outdir.mkdir(parents=True, exist_ok=True)
     d0 = date.fromisoformat(date_str)
     for back in range(10):

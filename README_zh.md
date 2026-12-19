@@ -7,12 +7,41 @@ GZEI 是启发式合成指标，非情报产品。
 
 ## 安装
 
+全平台仅需 **Python 3.10+ 标准库**（可选：Pillow 卫星图拼接、pytest 测试）。`--proxy http://host:port` 每个子命令前后均可接；缺省读 `http_proxy`/`https_proxy` 环境变量。
+
+**Linux / macOS**：
+
 ```sh
-ln -sf ~/tsm/bin/tsm ~/.local/bin/tsm
-tsm version   # tsm 0.1.0
+git clone https://github.com/xieguaiwu/tsm.git && cd tsm
+pip install .             # 或 pipx install ~/tsm  →  `tsm` 上 PATH
+# 免安装直接跑：
+python3 -m tsm version
+# 或零依赖启动器（自动设 PYTHONPATH）：
+ln -sf "$PWD/bin/tsm" ~/.local/bin/tsm && tsm version
 ```
 
-测试：`cd ~/tsm && python3 -m pytest tests/ -q`（28 个测试）。
+**Windows**（python.org 安装自带 `py` 启动器）：
+
+```bat
+git clone https://github.com/xieguaiwu/tsm.git && cd tsm
+py -m tsm version
+pip install .             # 之后直接用 `tsm`
+```
+
+CLI 启动时自动把 stdout/stderr 重配置为 UTF-8（cp936/cp1252 控制台不再 UnicodeEncodeError）；若终端仍乱码，执行一次 `chcp 65001`。
+
+**数据目录**（全部 JSON/CSV 登记、卫星图、简报快照）：
+
+| 平台 | 默认落点 |
+|---|---|
+| Linux | `~/.local/share/tsm/`（或 `$XDG_DATA_HOME/tsm`） |
+| macOS | `~/Library/Application Support/tsm/` |
+| Windows | `%LOCALAPPDATA%\\tsm\` |
+| 任意（覆盖） | `$TSM_DATA_DIR` —— 最高优先级，如 `TSM_DATA_DIR=/tmp/tsmx tsm index` |
+
+首跑自动把随包分发的 421 天官方日报种子播种进 MND 登记（无需网络；已有登记绝不覆盖）。
+
+测试：`python3 -m pytest tests/ -q`（92 个测试）。
 
 ## 命令
 
@@ -37,7 +66,7 @@ tsm version   # tsm 0.1.0
 
 - `air_norm`：**优先 ROC MND 官方日报 aircraft_total 近 7 日均值 / 25**（cap 1）；无 MND 数据回退 OpenSky 近 7 登记日均值；再无回退当日快照（置信度逐级降 low）（v0.2.0）。25 ≈ 421 天官方分布 p90。
 - `crossed_norm`：MND 逾越中线（crossed_median）近 7 日均值 / 15（cap 1）；205/421 天为 0，演习日 17–90——海峡专属阶跃信号（v0.3.0）。
-- `naval_notam_norm`：`~/.local/share/tsm/zones.json` 活跃禁航/演训条目 / 5（cap 1）。文件缺失 → 该项 UNAVAIL、置信度降 low。模板已生成。
+- `naval_notam_norm`：zones.json（数据目录见安装节）活跃禁航/演训条目 / 5（cap 1）。文件缺失 → 该项 UNAVAIL、置信度降 low。模板已生成。
 - `sea_state_invasion_favor`：14 天预报 calm（<1.25 m）日占比。
 - `month_factor`：月度窗口常量 / 9。
 - 阈值：`<30 低 | <50 中低 | <70 中 | <85 高 | ≥85 极高`。

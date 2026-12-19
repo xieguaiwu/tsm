@@ -16,7 +16,7 @@ import re
 from datetime import date as _date
 from pathlib import Path
 
-from tsm import geo
+from tsm import geo, paths
 from tsm.sources import SourceUnavailable, http_get_json
 
 OPENSKY_URL = (
@@ -37,13 +37,11 @@ MIL_CALLSIGN_HINTS = ("RCH", "SENTRY", "DRAGON", "JANET", "BOLT", "MAGMA",
 
 NUMERIC_CALLSIGN = re.compile(r"^\d{3,4}$")
 
-HISTORY_PATH = Path.home() / ".local/share/tsm/history.json"
-
 
 def record(states: list[dict], path: Path | None = None) -> int:
     """Append today's counts to history.json (dedupe by date, keep 90 days).
     Returns number of days stored after update."""
-    path = path or HISTORY_PATH
+    path = path or paths.history_path()
     summary = summarize(states)
     entry = {"date": _date.today().isoformat(),
              "military": summary["military"], "suspect": summary["suspect"],
@@ -67,7 +65,7 @@ def rolling_avg(path: Path | None = None, window: int = 7) -> dict:
     """Mean of (military+suspect) and total over the last `window` stored days.
     Returns {'days': n, 'military_plus_suspect': float, 'total': float}.
     Empty history -> {'days': 0, ...}."""
-    path = path or HISTORY_PATH
+    path = path or paths.history_path()
     try:
         days = (json.loads(path.read_text(encoding="utf-8")).get("days") or [])[-window:]
     except (OSError, json.JSONDecodeError):

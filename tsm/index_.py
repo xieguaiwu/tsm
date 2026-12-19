@@ -10,9 +10,8 @@ DISCLAIMER (always printed): GZEI 是启发式合成指标，非情报产品。
 
 import json
 from datetime import datetime
-from pathlib import Path
 
-from tsm import air, geo, mnd, wx
+from tsm import air, geo, mnd, paths, wx
 from tsm.sources import SourceUnavailable
 
 # weights — mirrored from docs/formula.md v0.3.0 (421-day MND calibration)
@@ -20,7 +19,6 @@ W = {"air": 0.40, "crossed": 0.15, "naval": 0.20, "sea": 0.15, "month": 0.10}
 AIR_SATURATION = 25      # ≈ p90 of 421 official days (mean 8.8, p90 23, max 130)
 CROSSED_SATURATION = 15  # median-line sorties; 205/421 days are 0, exercise days 17-90
 NAVAL_SATURATION = 5     # active zones
-ZONES_PATH = Path.home() / ".local/share/tsm/zones.json"
 
 
 def clamp01(x: float) -> float:
@@ -46,7 +44,7 @@ def load_zones(proxy=None) -> int | None:
     Returns None when the file is missing/unparsable (component UNAVAIL).
     """
     try:
-        data = json.loads(ZONES_PATH.read_text(encoding="utf-8"))
+        data = json.loads(paths.zones_path().read_text(encoding="utf-8"))
         zones = data.get("zones") or []
     except (OSError, json.JSONDecodeError):
         return None
@@ -143,7 +141,8 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
     # zones
     n_zones = load_zones()
     if n_zones is None:
-        notes.append(f"[WARN] zones file missing: {ZONES_PATH} (naval component UNAVAIL)")
+        notes.append(f"[WARN] zones file missing: {paths.zones_path()} "
+                     "(naval component UNAVAIL)")
         naval_norm = None
         zones_ok = False
     else:
