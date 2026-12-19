@@ -1,9 +1,10 @@
 # CONTEXT_FOR_NEXT_AGENT.md
 
 ## 项目当前状态
-tsm 0.1.0（~/tsm）——台海公开数据监测 CLI + tkinter GUI，全部子命令真网冒烟通过。
+tsm 0.2.0（~/tsm）——台海公开数据监测 CLI + tkinter GUI，民用化二进制打包完成（PyInstaller onefile + release workflow），全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
+- 2026-12-19 民用化打包（v0.2.0）：①新 `tsm/_gui_entry.py`（PyInstaller GUI 入口 shim，调 `tsm.gui.run(Namespace(proxy=None))`，GUI 代理走 gui_settings.json）②PyInstaller 双构建本机冒烟通过：CLI onefile（`--onefile --name tsm --collect-all tsm tsm/__main__.py`）→ `dist/tsm version`=0.2.0、`TSM_DATA_DIR=/tmp/tsm-fresh dist/tsm zones list` 触发播种 421 天（422 行 CSV，验证 --collect-all 收进包内种子）；GUI onefile（`--onefile --windowed --name tsm-gui`）→ `timeout 5 ./dist/tsm-gui` exit=124（正常运行被 timeout 杀）无 traceback。**关键坑：pyinstaller 控制台脚本 sys.path[0]=venv/bin，cwd 里的 tsm 包 import 不到 → --collect-all 静默跳过（"not a package"）；必须先 `pip install .` 再跑 pyinstaller（CI 步骤已按此顺序）**。③新 `.github/workflows/release.yml`：push tags v* + workflow_dispatch，permissions contents:write，matrix windows-latest/macos-latest(arm64)/macos-13(x64)，pip install . pyinstaller → CLI onefile + GUI（Windows: `--onefile --windowed --name tsm-gui`；mac: `--windowed --name TSM` → TSM.app）→ CI 内自验（version + zones list + GUI 产物存在性检查，失败即红）→ Windows zip（tsm.exe+tsm-gui.exe+USAGE.txt ASCII+CRLF 含 SmartScreen 提示）/ mac zip（ditto 打包 tsm+TSM.app+HOW-TO-RUN.txt 含 Gatekeeper 右键打开与 xattr 命令），版本号从 tsm/__init__.py 注入文件名 → upload-artifact 恒上传 + softprops/action-gh-release@v2 仅 tag push 时附到 release。④版本 0.1.0→0.2.0（__init__.py + sources.py UA 同步）。⑤README EN+zh 顶部加「Download & Run / 下载即用」节（releases/latest 链接、三平台表格、SmartScreen/Gatekeeper 说明、pip 轻量路径一句），Install 节保留为开发者路径。⑥141 tests 全绿。commit 未 push。
 - 2026-12-11 Phase 2 GUI：**`tsm gui` 子命令上线**（tsm/gui.py，零新运行时依赖）。①ttk.Notebook 九页：Overview（GZEI 大数字+等级+置信度，自动加载 reports/ 最新 JSON 快照离线可看，实时 GZEI 计算按钮，可选 auto-refresh 每 N min 跑 watch.one_cycle）/Sea State（14 天×5 点浪高 Treeview+月度窗口表）/Air（计数+military/suspect 明细+Record 按钮）/MND（本地 CSV 表+在线拉取按钮）/Cable（故障表，断网回退缓存）/Markets（poly.render 复用进 Text）/Sat（下载+Pillow 时 PNG 内嵌 PhotoImage（subsample≤900px），无 Pillow 提示+「系统看图器打开」平台分支助手 open_in_system：win32 os.startfile / darwin os.system open / linux xdg-open→webbrowser 兜底）/Zones（Treeview+增删表单，坏日期走 zones.add ValueError→红字）/Settings（代理持久化 gui_settings.json（原子写），数据目录显示+打开按钮）。②线程纪律：所有网络/计算走 threading.Thread + root.after(0) 回主线程，_spawn 统一封装（按钮禁用防重复、异常一律降级到状态栏红字不死）。③代理优先级：CLI --proxy > gui_settings.json 保存值 > env。④cable.py 抽出 save_status()（run 与 GUI 共用，行为不变）。⑤tests/test_gui.py 24 条：纯助手（settings 读写/快照选取/open_command 构造/formatters）+ widget 冒烟（tk.Tk 探测，无 display pytest.skip；本机有 display 实建窗验证九页/快照加载/设置保存/zone 增删）。116 tests 全绿（92+24，零回归）。`timeout 8 python3 -m tsm gui` 冒烟 exit=124（timeout 正常杀掉）stderr 无 traceback。README EN+zh 加 GUI 节。
 - 2026-12-11 Phase 1 跨平台移植（Windows/macOS）：①新 `tsm/paths.py` 数据目录抽象（TSM_DATA_DIR env 最高优先；Win=%LOCALAPPDATA%/tsm、macOS=~/Library/Application Support/tsm、Linux=XDG 或 ~/.local/share/tsm 布局不变不迁移），7 处硬编码全换 call-time 解析助手 ②全库 open()/read_text/write_text 已显式 encoding=utf-8（审计通过）+ cli.main 开头 stdout/stderr reconfigure utf-8 errors=replace（try/except）③新 `tsm/__main__.py`（py -m tsm 全平台）+ pyproject.toml（零 runtime deps、requires-python>=3.10、[project.scripts] tsm=tsm.cli:main、动态版本）；**种子 CSV 方案：data/mnd_summary_seed.csv git mv 进包 tsm/data/，importlib.resources 读取，cli.main 首跑 ensure_seeded() 播种（绝不覆盖已有登记，map_image 列归一化为 6 列）**；venv 实测 pip install 后 `tsm version` 可用、TSM_DATA_DIR 首跑自动播种 421 天 ④README EN+zh 三平台安装节 + 数据目录落点表 ⑤新 .github/workflows/validate.yml：matrix [ubuntu/windows/macos]×[3.11,3.12]，PYTHONIOENCODING=utf-8 兜底，pytest+CLI smoke+console script 冒烟。92 tests 全绿（+8：test_paths.py 7 条 + 种子播种 1 条；test_poly 2 处改 env 隔离）。commit 待 push。
 - 2026-12-11 Ralph 迭代 4：**`tsm report` 每日简报上线**（一次聚合 MND/空情/海况/海缆/市场/GZEI 六层 + 马祖方向海缆专项过滤 + JSON 快照 ~/.local/share/tsm/reports/）；zones 自动抓航行警告探测结论：MSA/CNSS WAF 整机封锁（国内外 IP 均 403）→ 不可行，README 登记。84 tests 全绿。
@@ -43,7 +44,7 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI + tkinter GUI，全部子
 
 ## 知识图谱
 - graphify-out/: 不存在（<10 源文件，按协议属可选）
-- 最后更新: 2026-12-11
+- 最后更新: 2026-12-19
 
 ## 最后更新时间
-2026-12-11（Phase 2 GUI 后）
+2026-12-19（民用化打包 v0.2.0 后）

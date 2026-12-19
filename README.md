@@ -6,6 +6,23 @@ A key-free, zero-dependency CLI that aggregates **public, unauthenticated data s
 
 > GZEI is a heuristic composite index, **not an intelligence product**.
 
+## Download & Run (no Python needed)
+
+Prebuilt binaries are attached to every [release](https://github.com/xieguiawu/tsm/releases/latest) — grab the zip for your platform, unzip, run. No Python, no pip, no keys.
+
+| Platform | Download | How to start |
+|---|---|---|
+| Windows x64 | `tsm-v*-windows-x64.zip` | Unzip → double-click **tsm-gui.exe** (or `tsm.exe report` in a terminal) |
+| macOS Apple Silicon | `tsm-v*-macos-arm64.zip` | Unzip → **right-click TSM.app → Open** |
+| macOS Intel | `tsm-v*-macos-x64.zip` | Unzip → **right-click TSM.app → Open** |
+
+Both binaries are unsigned open source, so the OS asks once on first launch:
+
+- **Windows SmartScreen**: "Windows protected your PC" → *More info* → *Run anyway*.
+- **macOS Gatekeeper**: right-click TSM.app → *Open* → *Open*. If it still refuses: `xattr -d com.apple.quarantine TSM.app`.
+
+Each zip includes a short `USAGE.txt` / `HOW-TO-RUN.txt` with the same steps. Already have Python 3.10+? The lighter path is `pip install .` (see [Install](#install)).
+
 ## Commands
 
 | Command | What it does | Source (no key needed) |

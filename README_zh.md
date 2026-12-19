@@ -5,6 +5,23 @@
 台湾海峡公开数据监测 CLI。零 key、零第三方运行时依赖（可选 Pillow 用于卫星图拼接）。
 GZEI 是启发式合成指标，非情报产品。
 
+## 下载即用（无需 Python）
+
+每个 [release](https://github.com/xieguiawu/tsm/releases/latest) 都附有预编译二进制——下载对应平台 zip、解压、运行。无需 Python、无需 pip、无需 key。
+
+| 平台 | 下载 | 启动方式 |
+|---|---|---|
+| Windows x64 | `tsm-v*-windows-x64.zip` | 解压 → 双击 **tsm-gui.exe**（或终端里 `tsm.exe report`） |
+| macOS Apple Silicon | `tsm-v*-macos-arm64.zip` | 解压 → **右键 TSM.app → 打开** |
+| macOS Intel | `tsm-v*-macos-x64.zip` | 解压 → **右键 TSM.app → 打开** |
+
+两个二进制均为未签名的开源程序，首次启动系统会询问一次：
+
+- **Windows SmartScreen**：「Windows 已保护你的电脑」→ *更多信息* → *仍要运行*。
+- **macOS Gatekeeper**：右键 TSM.app → *打开* → *打开*。若仍被拒：`xattr -d com.apple.quarantine TSM.app`。
+
+每个 zip 内附简短说明文件（`USAGE.txt` / `HOW-TO-RUN.txt`），内容同上。已有 Python 3.10+？轻量路径是 `pip install .`（见[安装](#安装)）。
+
 ## 安装
 
 全平台仅需 **Python 3.10+ 标准库**（可选：Pillow 卫星图拼接、pytest 测试）。`--proxy http://host:port` 每个子命令前后均可接；缺省读 `http_proxy`/`https_proxy` 环境变量。

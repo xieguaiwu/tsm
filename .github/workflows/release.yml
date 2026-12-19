@@ -1,0 +1,132 @@
+# Consumer binary release: PyInstaller bundles per OS.
+# Triggered by pushing a v* tag (uploads zips to GitHub Releases) or manually
+# (workflow_dispatch — builds + smoke-tests only, zips kept as workflow artifacts).
+#
+# Rule: PyInstaller is a CI/dev-only dependency. The runtime stays stdlib-only.
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest   # x64
+          - os: macos-latest     # arm64 (Apple Silicon)
+          - os: macos-13         # x64 (Intel)
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install package + PyInstaller (build-time only)
+        run: pip install . pyinstaller
+
+      - name: Build CLI onefile
+        run: pyinstaller --onefile --name tsm --collect-all tsm tsm/__main__.py
+
+      - name: "Build GUI (Windows: onefile tsm-gui.exe)"
+        if: runner.os == 'Windows'
+        run: pyinstaller --onefile --windowed --name tsm-gui --collect-all tsm tsm/_gui_entry.py
+
+      - name: "Build GUI (macOS: TSM.app bundle)"
+        if: runner.os == 'macOS'
+        run: pyinstaller --windowed --name TSM --collect-all tsm tsm/_gui_entry.py
+
+      - name: Smoke test CLI (version + seed bootstrap via packaged CSV)
+        shell: bash
+        run: |
+          set -e
+          ./dist/tsm version
+          ./dist/tsm zones list
+
+      # ---- Windows packaging -------------------------------------------------
+      - name: Package Windows zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = python -c "from tsm import __version__; print(__version__)"
+          # ASCII + CRLF so it opens cleanly in Notepad on any locale.
+          $lines = @(
+            'TSM - Taiwan Strait Monitor v' + $ver,
+            '',
+            'QUICK START',
+            '  1. Double-click tsm-gui.exe  (graphical interface).',
+            '  2. Or open a terminal in this folder and run:  tsm.exe report',
+            '     Other commands: tsm.exe wx | air | index | mnd | cable | poly | sat',
+            '',
+            'SMARTSCREEN NOTE (first launch)',
+            '  Windows may show "Windows protected your PC".',
+            '  Click "More info" -> "Run anyway". This app is unsigned open source.',
+            '',
+            'Data is saved to %LOCALAPPDATA%\tsm . No account, no API keys,',
+            'public data only. MIT license, see the project repository.'
+          )
+          [IO.File]::WriteAllText('dist\USAGE.txt', ($lines -join "`r`n") + "`r`n")
+          Compress-Archive -Path dist\tsm.exe, dist\tsm-gui.exe, dist\USAGE.txt `
+            -DestinationPath "dist\tsm-v$ver-windows-x64.zip" -Force
+          Get-ChildItem dist
+
+      - name: Smoke test Windows exes
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dist\tsm.exe version
+          dist\tsm.exe zones list
+          if (-not (Test-Path dist\tsm-gui.exe)) { throw "tsm-gui.exe missing" }
+
+      # ---- macOS packaging ---------------------------------------------------
+      - name: Package macOS zip
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -e
+          VER=$(python -c "from tsm import __version__; print(__version__)")
+          ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && AN=x64 || AN=arm64
+          test -d dist/TSM.app
+          cat > dist/HOW-TO-RUN.txt <<'EOF'
+          TSM - Taiwan Strait Monitor
+
+          QUICK START
+            1. Unzip. Right-click TSM.app -> "Open" -> "Open" (first launch only).
+               Double-clicking alone may be blocked by Gatekeeper because the
+               app is unsigned open source.
+            2. Terminal alternative:  ./tsm report
+               Other commands: ./tsm wx | air | index | mnd | cable | poly | sat
+
+          If macOS still refuses ("damaged" / "cannot verify developer"):
+            xattr -d com.apple.quarantine TSM.app
+
+          Data is saved to ~/Library/Application Support/tsm .
+          No account, no API keys, public data only. MIT license.
+          EOF
+          ditto -c -k --sequesterRsrc dist/tsm dist/TSM.app dist/HOW-TO-RUN.txt \
+            "tsm-v${VER}-macos-${AN}.zip"
+          ls -la dist
+
+      - name: Upload workflow artifacts (always)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.os }}
+          path: dist/*.zip
+
+      - name: Attach to GitHub Release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

@@ -24,7 +24,7 @@ def _build_opener(proxy: str | None) -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(handler)
 
 
-_UA = "tsm/0.1.0 (public-data CLI; contact: local user)"
+_UA = "tsm/0.2.0 (public-data CLI; contact: local user)"
 
 
 def http_get(url: str, timeout: int = 25, proxy: str | None = None) -> bytes:
