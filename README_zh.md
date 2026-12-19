@@ -13,7 +13,6 @@ GZEI 是启发式合成指标，非情报产品。
 |---|---|---|
 | Windows x64 | `tsm-v*-windows-x64.zip` | 解压 → 双击 **tsm-gui.exe**（或终端里 `tsm.exe report`） |
 | macOS Apple Silicon | `tsm-v*-macos-arm64.zip` | 解压 → **右键 TSM.app → 打开** |
-| macOS Intel | `tsm-v*-macos-x64.zip` | 解压 → **右键 TSM.app → 打开** |
 
 两个二进制均为未签名的开源程序，首次启动系统会询问一次：
 

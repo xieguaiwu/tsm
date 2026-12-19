@@ -23,8 +23,7 @@ jobs:
       matrix:
         include:
           - os: windows-latest   # x64
-          - os: macos-latest     # arm64 (Apple Silicon)
-          - os: macos-13         # x64 (Intel)
+          - os: macos-latest     # arm64 (Apple Silicon; macos-13 x64 runners retired by GitHub — Intel Mac users: pip install)
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -46,7 +45,9 @@ jobs:
 
       - name: "Build GUI (macOS: TSM.app bundle)"
         if: runner.os == 'macOS'
-        run: pyinstaller --windowed --name TSM --collect-all tsm tsm/_gui_entry.py
+        # separate distpath: the onedir COLLECT folder would collide with the
+        # CLI onefile binary on APFS (case-insensitive: TSM/ vs tsm)
+        run: pyinstaller --windowed --name TSM --distpath dist_gui --collect-all tsm tsm/_gui_entry.py
 
       - name: Smoke test CLI (version + seed bootstrap via packaged CSV)
         shell: bash
@@ -110,7 +111,7 @@ jobs:
           set -e
           VER=$(python -c "from tsm import __version__; print(__version__)")
           ARCH=$(uname -m); [ "$ARCH" = "x86_64" ] && AN=x64 || AN=arm64
-          test -d dist/TSM.app
+          test -d dist_gui/TSM.app
           cat > dist/HOW-TO-RUN.txt <<'EOF'
           TSM - Taiwan Strait Monitor
 
@@ -127,7 +128,7 @@ jobs:
           Data is saved to ~/Library/Application Support/tsm .
           No account, no API keys, public data only. MIT license.
           EOF
-          ditto -c -k --sequesterRsrc dist/tsm dist/TSM.app dist/HOW-TO-RUN.txt \
+          ditto -c -k --sequesterRsrc dist/tsm dist_gui/TSM.app dist/HOW-TO-RUN.txt \
             "tsm-v${VER}-macos-${AN}.zip"
           ls -la dist
 

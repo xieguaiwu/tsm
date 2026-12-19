@@ -14,7 +14,6 @@ Prebuilt binaries are attached to every [release](https://github.com/xieguiawu/t
 |---|---|---|
 | Windows x64 | `tsm-v*-windows-x64.zip` | Unzip → double-click **tsm-gui.exe** (or `tsm.exe report` in a terminal) |
 | macOS Apple Silicon | `tsm-v*-macos-arm64.zip` | Unzip → **right-click TSM.app → Open** |
-| macOS Intel | `tsm-v*-macos-x64.zip` | Unzip → **right-click TSM.app → Open** |
 
 Both binaries are unsigned open source, so the OS asks once on first launch:
 
