@@ -3,9 +3,12 @@
 
 from pathlib import Path
 
-from PIL import Image
+import pytest
 
 from tsm import sat
+
+pil_image = pytest.importorskip("PIL.Image", reason="Pillow optional (satellite stitching)")
+Image = pil_image
 from tsm.geo import STRAIT_BBOX
 
 
