@@ -41,7 +41,7 @@ CLI 启动时自动把 stdout/stderr 重配置为 UTF-8（cp936/cp1252 控制台
 
 首跑自动把随包分发的 421 天官方日报种子播种进 MND 登记（无需网络；已有登记绝不覆盖）。
 
-测试：`python3 -m pytest tests/ -q`（92 个测试）。
+测试：`python3 -m pytest tests/ -q`（116 个测试；无显示器的 CI 上 GUI 冒烟自动 skip）。
 
 ## 命令
 
@@ -57,8 +57,27 @@ CLI 启动时自动把 stdout/stderr 重配置为 UTF-8（cp936/cp1252 控制台
 | `tsm index` | GZEI 灰区升级指数（0-100）+ 分解 + 置信度 | wx+air+mnd+zones.json 合成 |
 | `tsm watch` | 循环单行状态：`GZEI | wave_max | aircraft`，`--interval` 分钟、`--cycles` 次数 | 同上 |
 | `tsm zones list/add/rm` | 管理手工禁航区/演训登记（`--name --end YYYY-MM-DD --source`） | zones.json |
+| `tsm gui` | **tkinter 图形界面**：九个标签页覆盖全部数据层，线程安全抓取，离线可看上次简报快照 | 全部源 |
 
 全局 `--proxy http://127.0.0.1:7897`；缺省读 http_proxy/https_proxy 环境变量。
+
+## 图形界面（`tsm gui`）
+
+零依赖 tkinter 前端（`tsm gui [--proxy URL]`）：九标签页 Notebook 覆盖全部数据层。所有网络/计算在后台线程执行，经 `after()` 回主线程刷新 UI——窗口永不卡死；每页独立失败，状态栏红字提示但不崩。
+
+| 标签页 | 内容 |
+|---|---|
+| Overview | GZEI 大数字 + 等级 + 置信度；自动加载最近一份 `tsm report` JSON 快照（离线可看）；实时 GZEI 计算按钮；可选自动刷新（每 N 分钟跑一次 watch one_cycle） |
+| Sea State | 14 天 × 5 点浪高表 + 月度窗口表 |
+| Air | 实时空情计数 + 军机/suspect 明细表；「Record to history」登记按钮 |
+| MND | 官方日报计数表（本地 CSV；可选在线拉取） |
+| Cable | 活动海缆故障表（断网回退缓存快照） |
+| Markets | 混合动武概率 + 各源 spread |
+| Sat | 真彩卫星图下载 + 内嵌显示（JPEG→PNG 需 Pillow）；无 Pillow 则「调用系统看图器打开」（Linux xdg-open / macOS open / Windows startfile） |
+| Zones | 禁航区/演训登记表 + 增删表单 |
+| Settings | 代理持久化（数据目录下 `gui_settings.json`）、数据目录显示 + 「打开数据目录」 |
+
+Linux 需自装 `python3-tk`（Debian/Ubuntu：`sudo apt install python3-tk`）；Windows/macOS 官方 Python 自带 tkinter。Pillow 仍为可选（仅卫星图内嵌显示用）。
 
 ## GZEI 公式（预注册 v0.1.0）
 

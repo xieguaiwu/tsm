@@ -197,6 +197,18 @@ def load_status(path: Path | None = None) -> dict | None:
         return None
 
 
+def save_status(faults: list[dict], path: Path | None = None) -> Path:
+    """Persist a faults snapshot (atomic write). Shared by cli run() and GUI."""
+    path = path or paths.cable_status_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    snap = {"updated_at": datetime.now().isoformat(),
+            "source": "數位發展部 海纜障礙狀況", "faults": faults}
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
 def run(args) -> int:
     from tsm.sources import http_get
 
@@ -213,13 +225,7 @@ def run(args) -> int:
         return 0
     faults = parse_faults(html)
     active = [f for f in faults if f["status"] == "fault"]
-    snap = {"updated_at": datetime.now().isoformat(),
-            "source": "數位發展部 海纜障礙狀況", "faults": faults}
-    status_path = paths.cable_status_path()
-    status_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = status_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(status_path)
+    status_path = save_status(faults)
     print(f"[OK] {len(faults)} entries, {len(active)} active faults -> {status_path}")
     print(render(faults))
     return 0

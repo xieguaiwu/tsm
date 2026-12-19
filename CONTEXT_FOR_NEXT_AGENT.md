@@ -1,9 +1,10 @@
 # CONTEXT_FOR_NEXT_AGENT.md
 
 ## 项目当前状态
-tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网冒烟通过。
+tsm 0.1.0（~/tsm）——台海公开数据监测 CLI + tkinter GUI，全部子命令真网冒烟通过。
 
 ## 最后一次完成的工作
+- 2026-12-11 Phase 2 GUI：**`tsm gui` 子命令上线**（tsm/gui.py，零新运行时依赖）。①ttk.Notebook 九页：Overview（GZEI 大数字+等级+置信度，自动加载 reports/ 最新 JSON 快照离线可看，实时 GZEI 计算按钮，可选 auto-refresh 每 N min 跑 watch.one_cycle）/Sea State（14 天×5 点浪高 Treeview+月度窗口表）/Air（计数+military/suspect 明细+Record 按钮）/MND（本地 CSV 表+在线拉取按钮）/Cable（故障表，断网回退缓存）/Markets（poly.render 复用进 Text）/Sat（下载+Pillow 时 PNG 内嵌 PhotoImage（subsample≤900px），无 Pillow 提示+「系统看图器打开」平台分支助手 open_in_system：win32 os.startfile / darwin os.system open / linux xdg-open→webbrowser 兜底）/Zones（Treeview+增删表单，坏日期走 zones.add ValueError→红字）/Settings（代理持久化 gui_settings.json（原子写），数据目录显示+打开按钮）。②线程纪律：所有网络/计算走 threading.Thread + root.after(0) 回主线程，_spawn 统一封装（按钮禁用防重复、异常一律降级到状态栏红字不死）。③代理优先级：CLI --proxy > gui_settings.json 保存值 > env。④cable.py 抽出 save_status()（run 与 GUI 共用，行为不变）。⑤tests/test_gui.py 24 条：纯助手（settings 读写/快照选取/open_command 构造/formatters）+ widget 冒烟（tk.Tk 探测，无 display pytest.skip；本机有 display 实建窗验证九页/快照加载/设置保存/zone 增删）。116 tests 全绿（92+24，零回归）。`timeout 8 python3 -m tsm gui` 冒烟 exit=124（timeout 正常杀掉）stderr 无 traceback。README EN+zh 加 GUI 节。
 - 2026-12-11 Phase 1 跨平台移植（Windows/macOS）：①新 `tsm/paths.py` 数据目录抽象（TSM_DATA_DIR env 最高优先；Win=%LOCALAPPDATA%/tsm、macOS=~/Library/Application Support/tsm、Linux=XDG 或 ~/.local/share/tsm 布局不变不迁移），7 处硬编码全换 call-time 解析助手 ②全库 open()/read_text/write_text 已显式 encoding=utf-8（审计通过）+ cli.main 开头 stdout/stderr reconfigure utf-8 errors=replace（try/except）③新 `tsm/__main__.py`（py -m tsm 全平台）+ pyproject.toml（零 runtime deps、requires-python>=3.10、[project.scripts] tsm=tsm.cli:main、动态版本）；**种子 CSV 方案：data/mnd_summary_seed.csv git mv 进包 tsm/data/，importlib.resources 读取，cli.main 首跑 ensure_seeded() 播种（绝不覆盖已有登记，map_image 列归一化为 6 列）**；venv 实测 pip install 后 `tsm version` 可用、TSM_DATA_DIR 首跑自动播种 421 天 ④README EN+zh 三平台安装节 + 数据目录落点表 ⑤新 .github/workflows/validate.yml：matrix [ubuntu/windows/macos]×[3.11,3.12]，PYTHONIOENCODING=utf-8 兜底，pytest+CLI smoke+console script 冒烟。92 tests 全绿（+8：test_paths.py 7 条 + 种子播种 1 条；test_poly 2 处改 env 隔离）。commit 待 push。
 - 2026-12-11 Ralph 迭代 4：**`tsm report` 每日简报上线**（一次聚合 MND/空情/海况/海缆/市场/GZEI 六层 + 马祖方向海缆专项过滤 + JSON 快照 ~/.local/share/tsm/reports/）；zones 自动抓航行警告探测结论：MSA/CNSS WAF 整机封锁（国内外 IP 均 403）→ 不可行，README 登记。84 tests 全绿。
 - 2026-12-11 Ralph 迭代 3（测试修复+海缆层）：
@@ -24,6 +25,8 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - GZEI 基线校准数据点：2026-12-11 冬季 GZEI=1.1 低（wave 2.1-4.2m prohibitive、air 0 军机、12 月窗口 0.5/9）。
 
 ## 遗留问题 / 待办
+- [ ] GUI：Sat 页无 Pillow 时仅存散块 jpeg（首砖）可系统看图器打开；有 Pillow 已可内嵌 PNG
+- [ ] GUI：auto-refresh 仅跑 watch.one_cycle 单行，不刷新各页表格（后续可按页轮询）
 - [ ] zones.json 自动化抓取（中国海事局航行警告 / 东部战区公告）——已判定不可行（WAF）
 - [ ] Phase 2 候选：Sentinel-1 SAR 穿云层（ supervisor 已否决本轮做 SAR，留待后续任务书）
 - [ ] 海底电缆层（grayzone-monitor 源；其仓克隆 145MB 断流，下次 --filter=blob:none）
@@ -43,4 +46,4 @@ tsm 0.1.0（~/tsm）——台海公开数据监测 CLI，全部子命令真网�
 - 最后更新: 2026-12-11
 
 ## 最后更新时间
-2026-12-11（Phase 1 跨平台移植后）
+2026-12-11（Phase 2 GUI 后）

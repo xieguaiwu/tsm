@@ -20,6 +20,25 @@ A key-free, zero-dependency CLI that aggregates **public, unauthenticated data s
 | `tsm index` | GZEI 0-100 + component breakdown + confidence | wx + air + mnd + zones |
 | `tsm zones` | Manual register of NOTAM/exercise zones (list/add/rm) | local zones.json |
 | `tsm watch` | Loop one-line status every N minutes | — |
+| `tsm gui` | **tkinter GUI**: nine tabs over every layer, thread-safe fetch, offline snapshot view | all |
+
+## GUI (`tsm gui`)
+
+A zero-dependency tkinter front-end (`tsm gui [--proxy URL]`): a nine-tab Notebook over every data layer. All network/heavy work runs in background threads and updates the UI via `after()` — the window never freezes; each tab fails independently into a red status bar without killing the app.
+
+| Tab | Contents |
+|---|---|
+| Overview | Big GZEI number + level + confidence; auto-loads the newest `tsm report` JSON snapshot (works offline); live GZEI compute button; optional auto-refresh loop (watch one_cycle every N min) |
+| Sea State | 14-day × 5-point wave-height table + month window table |
+| Air | Live counts + military/suspect detail table; "Record to history" button |
+| MND | Official daily counts table (local CSV; optional online fetch) |
+| Cable | Active submarine-cable fault table (falls back to cached snapshot) |
+| Markets | Blended conflict odds + per-source spread |
+| Sat | Truecolor image download + inline display (needs Pillow for JPEG→PNG); without it, "Open with system viewer" (xdg-open / open / startfile per platform) |
+| Zones | Registered NOTAM/exercise entries + add/remove form |
+| Settings | Proxy persistence (`gui_settings.json` in the data dir), data-dir display + "Open data folder" |
+
+Linux needs `python3-tk` (Debian/Ubuntu: `sudo apt install python3-tk`); Windows/macOS official Python includes tkinter. Pillow stays optional (satellite inline display only).
 
 ## Install
 
@@ -57,7 +76,7 @@ The console reconfigure handles UTF-8 output automatically; if your terminal sti
 
 First run seeds the MND register with 421 days of official daily aggregates (packaged, no network needed); existing registers are never overwritten.
 
-Tests: `python3 -m pytest tests/ -q` (92 tests).
+Tests: `python3 -m pytest tests/ -q` (116 tests; GUI widget smoke auto-skips on headless CI).
 
 ## GZEI formula (pre-registered, data-calibrated)
 

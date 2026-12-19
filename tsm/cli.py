@@ -50,6 +50,7 @@ def build_parser():
     add("poly", help="prediction-market odds for a China-Taiwan conflict")
     sp_rep = add("report", help="daily brief: all layers + GZEI + JSON snapshot")
     sp_rep.add_argument("--no-save", action="store_true", help="skip JSON snapshot")
+    add("gui", help="tkinter GUI (zero-dependency, 3-platform)")
     sub.add_parser("version", help="print version")
     return p
 
@@ -106,6 +107,8 @@ def main(argv=None):
         from tsm.cable import run
     elif args.command == "report":
         from tsm.report import run
+    elif args.command == "gui":
+        from tsm.gui import run
     else:
         parser.print_usage(sys.stderr)
         return 2
