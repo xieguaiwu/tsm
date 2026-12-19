@@ -50,6 +50,152 @@ SETTINGS_FILE = "gui_settings.json"
 TAB_TITLES = ["Overview", "Sea State", "Air", "MND", "Cable",
               "Markets", "Sat", "Zones", "Settings"]
 
+# ────────────────── colors / themes (module-level, testable) ──────────────────
+
+# Row-tag thresholds, centralized so tests can pin them.
+ROW_THRESHOLDS = {
+    "wave_green": 1.25,      # daily max wave < this → landing-window green
+    "wave_red": 3.0,         # daily max wave > this → red
+    "mnd_crossed": 0,        # median-line sorties > this → amber row
+    "cable_stale_days": 30,  # repaired faults older than this → grey
+}
+
+# Component-contribution tint bands (GZEI parts, normalized 0-1).
+CONTRIB_THRESHOLDS = {"high": 0.6, "mid": 0.3}
+
+# GZEI level vocabulary mirrors tsm.index_.level_of().
+GZEI_LEVELS = ("低", "中低", "中", "高", "极高")
+
+# Two full palettes: tag colors must stay readable on both backgrounds.
+THEMES: dict[str, dict] = {
+    "light": {
+        "bg": "#fafafa", "fg": "#212121", "error_fg": "#b22222",
+        "muted_fg": "#757575",
+        "selected_bg": "#c5cae9", "selected_fg": "#212121",
+        "tree_bg": "#ffffff",
+        "row_tags": {
+            # tag: (background, foreground) — empty string = inherit
+            "ok":           ("#e8f5e9", "#1b5e20"),
+            "warn":         ("#fff8e1", "#8a6d00"),
+            "danger":       ("#ffebee", "#b71c1c"),
+            "military":     ("#ffebee", "#c62828"),
+            "suspect":      ("", "#ef6c00"),
+            "stale":        ("", "#9e9e9e"),
+            "nodata":       ("", "#9e9e9e"),
+            "contrib_high": ("#ffebee", ""),
+            "contrib_mid":  ("#fff8e1", ""),
+            "contrib_low":  ("#e8f5e9", ""),
+        },
+        "gzei": {
+            "低":   {"fg": "#2e7d32", "bg": ""},
+            "中低": {"fg": "#f9a825", "bg": ""},
+            "中":   {"fg": "#ef6c00", "bg": ""},
+            "高":   {"fg": "#c62828", "bg": ""},
+            "极高": {"fg": "#ffffff", "bg": "#7f0000"},  # dark-red plate, white text
+        },
+    },
+    "dark": {
+        "bg": "#1e1f22", "fg": "#e6e6e6", "error_fg": "#ef9a9a",
+        "muted_fg": "#9e9e9e",
+        "selected_bg": "#455a64", "selected_fg": "#ffffff",
+        "tree_bg": "#26282b",
+        "row_tags": {
+            "ok":           ("#12351c", "#81c784"),
+            "warn":         ("#3b3117", "#ffd54f"),
+            "danger":       ("#41161a", "#ef9a9a"),
+            "military":     ("#41161a", "#ef9a9a"),
+            "suspect":      ("", "#ffb74d"),
+            "stale":        ("", "#757575"),
+            "nodata":       ("", "#757575"),
+            "contrib_high": ("#41161a", ""),
+            "contrib_mid":  ("#3b3117", ""),
+            "contrib_low":  ("#12351c", ""),
+        },
+        "gzei": {
+            "低":   {"fg": "#66bb6a", "bg": ""},
+            "中低": {"fg": "#ffd54f", "bg": ""},
+            "中":   {"fg": "#ffa726", "bg": ""},
+            "高":   {"fg": "#ef5350", "bg": ""},
+            "极高": {"fg": "#ffffff", "bg": "#7f0000"},
+        },
+    },
+}
+
+
+def gzei_colors(level: str | None, theme: str = "light") -> dict:
+    """fg/bg pair for a GZEI level under a theme; unknown/None → muted grey."""
+    t = THEMES.get(theme) or THEMES["light"]
+    if level not in t["gzei"]:
+        return {"fg": t["muted_fg"], "bg": ""}
+    return dict(t["gzei"][level])
+
+
+def wave_row_tag(waves: list) -> str:
+    """Sea State row tag from the day's raw wave heights (None = missing)."""
+    vals = [w for w in waves if w is not None]
+    if not vals:
+        return "nodata"
+    m = max(vals)
+    if m > ROW_THRESHOLDS["wave_red"]:
+        return "danger"
+    if m >= ROW_THRESHOLDS["wave_green"]:
+        return "warn"
+    return "ok"
+
+
+def air_row_tag(cls: str) -> str:
+    """Air row tag: military red, suspect orange, others plain."""
+    return cls if cls in ("military", "suspect") else ""
+
+
+def cable_row_tag(status: str | None, fault_date: str | None,
+                  today: date | None = None) -> str:
+    """Cable row tag: active fault red, fresh repaired green, old grey."""
+    if status != "repaired":
+        return "danger"
+    try:
+        d = date.fromisoformat(str(fault_date or "")[:10])
+    except ValueError:
+        return "nodata"
+    ref = today or date.today()
+    age = (ref - d).days
+    if age > ROW_THRESHOLDS["cable_stale_days"]:
+        return "stale"
+    return "ok"
+
+
+def mnd_row_tag(crossed) -> str:
+    """MND row tag: any median-line crossing → amber."""
+    try:
+        n = int(float(crossed))
+    except (TypeError, ValueError):
+        return ""
+    return "warn" if n > ROW_THRESHOLDS["mnd_crossed"] else ""
+
+
+def contribution_tag(value) -> str:
+    """Tint band for a normalized GZEI component contribution (0-1)."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "contrib_low"
+    if v >= CONTRIB_THRESHOLDS["high"]:
+        return "contrib_high"
+    if v >= CONTRIB_THRESHOLDS["mid"]:
+        return "contrib_mid"
+    return "contrib_low"
+
+
+def air_error_message(err: Exception | None) -> str:
+    """Actionable three-part hint for OpenSky being unreachable.
+    Field reality: direct TLS to OpenSky gets SNI-reset; clash EU exit works."""
+    detail = str(err) if err else "unknown error"
+    return ("OpenSky unreachable — this is a network-layer failure, not a tsm "
+            f"bug (direct TLS is often SNI-reset; detail: {detail}).\n"
+            "Fix: set a proxy in Settings (e.g. http://127.0.0.1:7897) or switch "
+            "your clash node — EU exit nodes reach OpenSky in ~0.6s.\n"
+            "Official MND data is unaffected — check the MND tab meanwhile.")
+
 
 # ────────────────────────── pure helpers (no widgets) ──────────────────────────
 
@@ -204,6 +350,12 @@ class TsmGui:
         self._sat_path = None
         self._air_states: list[dict] = []
         self._auto_id = None
+        self._trees: list[ttk.Treeview] = []   # registered for tag (re)coloring
+        self._texts: list[tk.Text] = []        # registered for theme (re)coloring
+        self._gzei_level = None
+        self._status_text, self._status_error, self._status_level = "ready", False, None
+        self.theme = (self.settings.get("theme")
+                      if self.settings.get("theme") in THEMES else "light")
 
         root.title("tsm — Taiwan Strait Monitor")
         root.geometry("1000x700")
@@ -222,6 +374,7 @@ class TsmGui:
         self._build_zones()
         self._build_settings()
 
+        self.apply_theme(self.theme)
         self._load_overview_snapshot()
 
     # ── infrastructure ──
@@ -230,11 +383,86 @@ class TsmGui:
         return resolve_proxy(cli_proxy=self.cli_proxy,
                              saved=self.settings.get("proxy"))
 
-    def set_status(self, text: str, error: bool = False) -> None:
-        self.status.config(text=text, foreground="#b22222" if error else "#222222")
+    # ── theming ──
 
-    def _spawn(self, work, on_done, button=None, busy="fetching...") -> None:
-        """Run work() in a daemon thread; deliver via after(0) on UI thread."""
+    def apply_theme(self, theme: str) -> None:
+        """Apply the light/dark palette to root, ttk widgets, Text widgets and
+        every Treeview's row tags. Safe to re-call — Settings switch is instant."""
+        self.theme = theme if theme in THEMES else "light"
+        t = THEMES[self.theme]
+        try:
+            self.root.config(background=t["bg"])
+        except tk.TclError:
+            pass
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")  # respects fieldbackground/tag colors
+        except tk.TclError:
+            pass
+        style.configure(".", background=t["bg"], foreground=t["fg"],
+                        fieldbackground=t["tree_bg"])
+        for w in ("TFrame", "TLabel", "TNotebook", "TButton", "TCheckbutton",
+                  "TRadiobutton", "TLabelframe"):
+            style.configure(w, background=t["bg"], foreground=t["fg"])
+        style.configure("TNotebook.Tab", background=t["bg"], foreground=t["fg"],
+                        padding=(6, 2))
+        style.map("TNotebook.Tab",
+                  background=[("selected", t["selected_bg"])],
+                  foreground=[("selected", t["selected_fg"])])
+        for w in ("TEntry", "TCombobox", "TSpinbox"):
+            style.configure(w, fieldbackground=t["tree_bg"], foreground=t["fg"])
+        style.configure("Treeview", background=t["tree_bg"],
+                        fieldbackground=t["tree_bg"], foreground=t["fg"])
+        style.configure("Treeview.Heading", background=t["bg"], foreground=t["fg"])
+        style.map("Treeview", background=[("selected", t["selected_bg"])],
+                  foreground=[("selected", t["selected_fg"])])
+        bold = None
+        try:
+            import tkinter.font as tkfont
+            bold = tkfont.nametofont("TkDefaultFont").copy()
+            bold.configure(weight="bold")
+        except Exception:  # headless / unusual builds — bold is cosmetic
+            bold = None
+        for tv in self._trees:
+            for tag, (bg, fg) in t["row_tags"].items():
+                kw = {}
+                if bg:
+                    kw["background"] = bg
+                if fg:
+                    kw["foreground"] = fg
+                if tag == "warn" and bold is not None:
+                    kw["font"] = bold
+                try:
+                    tv.tag_configure(tag, **kw)
+                except tk.TclError:
+                    pass
+        for w in self._texts:
+            try:
+                w.config(background=t["tree_bg"], foreground=t["fg"])
+            except tk.TclError:
+                pass
+        self._apply_gzei(self._gzei_level)
+        self.set_status(self._status_text, error=self._status_error,
+                        level=self._status_level)
+
+    def set_status(self, text: str, error: bool = False,
+                   level: str | None = None) -> None:
+        """Status bar; `level` colors the text with the GZEI level palette."""
+        self._status_text, self._status_error, self._status_level = text, error, level
+        t = THEMES[self.theme]
+        if error:
+            fg = t["error_fg"]
+        elif level:
+            c = gzei_colors(level, self.theme)
+            fg = c["bg"] or c["fg"]   # 极高: dark-red plate color reads on both bgs
+        else:
+            fg = t["fg"]
+        self.status.config(text=text, foreground=fg)
+
+    def _spawn(self, work, on_done, button=None, busy="fetching...",
+               on_error=None) -> None:
+        """Run work() in a daemon thread; deliver via after(0) on UI thread.
+        on_error(err) replaces the generic red status line when provided."""
         if button is not None:
             button.config(state="disabled")
         self.set_status(busy)
@@ -252,7 +480,13 @@ class TsmGui:
                     except tk.TclError:
                         pass
                 if err is not None:
-                    self.set_status(f"error: {err}", error=True)
+                    if on_error is not None:
+                        try:
+                            on_error(err)
+                        except Exception:
+                            self.set_status(f"error: {err}", error=True)
+                    else:
+                        self.set_status(f"error: {err}", error=True)
                 else:
                     on_done(res)
                     self.set_status("done")
@@ -278,13 +512,18 @@ class TsmGui:
         widget.see("end")
         widget.config(state="disabled")
 
-    @staticmethod
-    def _tree(f, cols, widths, height=14):
+    def _tree(self, f, cols, widths, height=14):
         tv = ttk.Treeview(f, columns=cols, show="headings", height=height)
         for c, w in zip(cols, widths):
             tv.heading(c, text=c)
             tv.column(c, width=w, anchor="center")
+        self._trees.append(tv)
         return tv
+
+    def _text(self, parent, **kw) -> tk.Text:
+        w = tk.Text(parent, **kw)
+        self._texts.append(w)
+        return w
 
     # ── Overview ──
 
@@ -299,7 +538,7 @@ class TsmGui:
         self.gzei_level.pack(side="left", padx=12)
         self.btn_gzei = ttk.Button(top, text="Compute live GZEI", command=self.on_gzei)
         self.btn_gzei.pack(side="right")
-        self.txt_overview = tk.Text(f, height=13, width=110, state="disabled")
+        self.txt_overview = self._text(f, height=13, width=110, state="disabled")
         self.txt_overview.pack(fill="both", expand=True, padx=8, pady=4)
         row = ttk.Frame(f)
         row.pack(fill="x", padx=8, pady=2)
@@ -310,18 +549,57 @@ class TsmGui:
         ttk.Spinbox(row, from_=1, to=360, textvariable=self.auto_min,
                     width=5).pack(side="left", padx=4)
         ttk.Label(row, text="min (watch one_cycle)").pack(side="left")
-        self.txt_watch = tk.Text(f, height=7, width=110, state="disabled")
+        self.txt_watch = self._text(f, height=7, width=110, state="disabled")
         self.txt_watch.pack(fill="both", expand=False, padx=8, pady=4)
+
+    def _apply_gzei(self, level: str | None) -> None:
+        """Color the big number + level label from the level palette.
+        极高 gets the dark-red plate with white text; no data → muted grey."""
+        self._gzei_level = level
+        c = gzei_colors(level, self.theme)
+        try:
+            self.gzei_big.config(foreground=c["fg"],
+                                 background=c["bg"] or THEMES[self.theme]["bg"])
+            self.gzei_level.config(foreground=c["fg"])
+        except tk.TclError:
+            pass
+
+    def _style_overview(self, gzei_line: int | None,
+                        pairs: list[tuple[int, str]]) -> None:
+        """Color the GZEI summary line + component tint lines in txt_overview.
+        Line numbers are 1-indexed Text lines; pairs = (line, tag)."""
+        c = gzei_colors(self._gzei_level, self.theme)
+        self.txt_overview.tag_configure("gzei", foreground=c["fg"],
+                                        background=c["bg"] or "")
+        for tag in ("contrib_high", "contrib_mid", "contrib_low"):
+            self.txt_overview.tag_configure(
+                tag, background=THEMES[self.theme]["row_tags"][tag][0])
+        self.txt_overview.tag_remove("gzei", "1.0", "end")
+        for tag in ("contrib_high", "contrib_mid", "contrib_low"):
+            self.txt_overview.tag_remove(tag, "1.0", "end")
+        if gzei_line:
+            self.txt_overview.tag_add("gzei", f"{gzei_line}.0", f"{gzei_line}.end")
+        for line, tag in pairs:
+            self.txt_overview.tag_add(tag, f"{line}.0", f"{line}.end")
 
     def _load_overview_snapshot(self):
         brief = latest_report_snapshot()
         self._set_text(self.txt_overview, "\n".join(overview_lines(brief)))
         g = (brief or {}).get("gzei") or {}
+        level = g.get("level")
         self.gzei_big.config(text=str(g.get("gzei", "--")))
-        self.gzei_level.config(text=f"{g.get('level', '')}  "
+        self.gzei_level.config(text=f"{level or ''}  "
                                     f"(confidence {g.get('confidence', '--')})")
-        self.set_status("loaded latest report snapshot" if brief
-                        else "no report snapshot yet — press 'Compute live GZEI'")
+        self._apply_gzei(level)
+        # line 2 of overview_lines is the GZEI summary line
+        self._style_overview(gzei_line=2 if g else None, pairs=[])
+        if brief and g:
+            self.set_status(f"loaded snapshot — GZEI {g.get('gzei', '--')} "
+                            f"({level}, confidence {g.get('confidence', '--')})",
+                            level=level)
+        else:
+            self.set_status("loaded latest report snapshot" if brief
+                            else "no report snapshot yet — press 'Compute live GZEI'")
 
     def on_gzei(self):
         def work():
@@ -330,11 +608,25 @@ class TsmGui:
 
         def done(res):
             notes, out = res
-            self._set_text(self.txt_overview,
-                           "\n".join(notes + [""] + gzei_component_lines(out)))
+            comp = gzei_component_lines(out)
+            self._set_text(self.txt_overview, "\n".join(notes + [""] + comp))
             self.gzei_big.config(text=f"{out['gzei']:.1f}")
             self.gzei_level.config(text=f"{out['level']}  "
                                         f"(confidence {out['confidence']})")
+            self._apply_gzei(out["level"])
+            # comp[0] is the GZEI line → text line len(notes)+2; parts follow in
+            # index_.compute order; tint air/crossed/sea by contribution.
+            gzei_line = len(notes) + 2
+            order = ["air_norm", "crossed_norm", "naval_notam_norm",
+                     "sea_state_invasion_favor", "month_factor"]
+            tinted = {"air_norm", "crossed_norm", "sea_state_invasion_favor"}
+            parts = out.get("parts") or {}
+            pairs = [(gzei_line + i, contribution_tag(parts[name].get("value")))
+                     for i, name in enumerate(order, start=1)
+                     if name in tinted and parts.get(name, {}).get("status") == "OK"]
+            self._style_overview(gzei_line=gzei_line, pairs=pairs)
+            self.set_status(f"GZEI {out['gzei']:.1f} ({out['level']}) computed live",
+                            level=out["level"])
 
         self._spawn(work, done, button=self.btn_gzei, busy="computing GZEI...")
 
@@ -377,8 +669,9 @@ class TsmGui:
                             "14-day daily max wave (m)").pack(side="left", padx=8)
         self.tv_wx = self._tree(f, ("date", "P1", "P2", "P3", "P4", "P5", "flag"),
                                 (100, 60, 60, 60, 60, 60, 60), height=15)
+        # row tags: ok=green landing window / warn=amber / danger=red / nodata=grey
         self.tv_wx.pack(fill="both", expand=True, padx=8, pady=4)
-        self.txt_wxmonth = tk.Text(f, height=8, width=110, state="disabled")
+        self.txt_wxmonth = self._text(f, height=8, width=110, state="disabled")
         self.txt_wxmonth.pack(fill="x", padx=8, pady=4)
 
     def on_wx(self):
@@ -386,27 +679,34 @@ class TsmGui:
             return wx.fetch_marine(geo.GRID_POINTS, proxy=self.proxy())
 
         def done(fetched):
-            ok = [d for d in fetched if not d.get("unavail")]
-            self.tv_wx.delete(*self.tv_wx.get_children())
-            if not ok:
-                self.set_status("sea state: all points unavailable", error=True)
-                return
-            days = ok[0]["daily"]["time"]
-            for i, day in enumerate(days):
-                cells, warn = [], False
-                for pd in fetched:
-                    if pd.get("unavail"):
-                        cells.append("--")
-                        continue
-                    w = pd["daily"]["wave_height_max"][i]
-                    cells.append(fmt_wave(w))
-                    if w is not None and w >= 2.0:
-                        warn = True
-                self.tv_wx.insert("", "end",
-                                  values=(day, *cells, "WARN" if warn else ""))
-            self._set_text(self.txt_wxmonth, wx.render_month_table())
+            self._fill_wx(fetched)
 
         self._spawn(work, done, button=self.btn_wx)
+
+    def _fill_wx(self, fetched):
+        """Populate the Sea State tree with per-day wave tags (testable)."""
+        ok = [d for d in fetched if not d.get("unavail")]
+        self.tv_wx.delete(*self.tv_wx.get_children())
+        if not ok:
+            self.set_status("sea state: all points unavailable", error=True)
+            return
+        days = ok[0]["daily"]["time"]
+        for i, day in enumerate(days):
+            cells, warn, raw = [], False, []
+            for pd in fetched:
+                if pd.get("unavail"):
+                    cells.append("--")
+                    continue
+                w = pd["daily"]["wave_height_max"][i]
+                cells.append(fmt_wave(w))
+                raw.append(w)
+                if w is not None and w >= 2.0:
+                    warn = True
+            tag = wave_row_tag(raw)
+            self.tv_wx.insert("", "end",
+                              values=(day, *cells, "WARN" if warn else ""),
+                              tags=(tag,))
+        self._set_text(self.txt_wxmonth, wx.render_month_table())
 
     # ── Air ──
 
@@ -427,29 +727,55 @@ class TsmGui:
                                      "vel_kts", "reason"),
                                  (80, 90, 70, 70, 70, 320), height=17)
         self.tv_air.pack(fill="both", expand=True, padx=8, pady=4)
+        # actionable hint for OpenSky network failures (hidden until needed)
+        self.lbl_air_help = ttk.Label(f, text="", wraplength=950, justify="left")
+
+    def _show_air_error(self, err: Exception) -> None:
+        """OpenSky down → three-part actionable hint on-page + red status."""
+        try:
+            self.lbl_air_help.config(text=air_error_message(err),
+                                     foreground=THEMES[self.theme]["error_fg"])
+            self.lbl_air_help.pack(fill="x", padx=8, pady=4, side="bottom")
+        except tk.TclError:
+            pass
+        self.set_status("air: OpenSky unreachable — see the hint on the Air tab",
+                        error=True)
+
+    def _hide_air_error(self) -> None:
+        try:
+            self.lbl_air_help.pack_forget()
+        except tk.TclError:
+            pass
 
     def on_air(self):
         def work():
             return air.parse_states(air.fetch_states(proxy=self.proxy()))
 
         def done(states):
-            self._air_states = states
-            s = air.summarize(states)
-            self.lbl_air.config(text=f"total {s['total']} | military {s['military']} "
-                                     f"| suspect {s['suspect']} | civil {s['civil']} "
-                                     f"| unknown {s['unknown']}")
-            self.tv_air.delete(*self.tv_air.get_children())
-            for st in states:
-                cls, reason = air.classify(st)
-                if cls not in ("military", "suspect"):
-                    continue
-                self.tv_air.insert("", "end", values=(
-                    cls, st.get("callsign") or "-",
-                    f"{(st.get('lat') or 0):.2f}", f"{(st.get('lon') or 0):.2f}",
-                    f"{(st.get('velocity') or 0) * 1.94384:.0f}", reason))
-            self.btn_record.config(state="normal" if states else "disabled")
+            self._fill_air(states)
 
-        self._spawn(work, done, button=self.btn_air)
+        self._spawn(work, done, button=self.btn_air, on_error=self._show_air_error)
+
+    def _fill_air(self, states):
+        """Populate the Air tree with military/suspect row tags (testable)."""
+        self._hide_air_error()
+        self._air_states = states
+        s = air.summarize(states)
+        self.lbl_air.config(text=f"total {s['total']} | military {s['military']} "
+                                 f"| suspect {s['suspect']} | civil {s['civil']} "
+                                 f"| unknown {s['unknown']}")
+        self.tv_air.delete(*self.tv_air.get_children())
+        for st in states:
+            cls, reason = air.classify(st)
+            if cls not in ("military", "suspect"):
+                continue
+            tag = air_row_tag(cls)
+            kw = {} if not tag else {"tags": (tag,)}
+            self.tv_air.insert("", "end", values=(
+                cls, st.get("callsign") or "-",
+                f"{(st.get('lat') or 0):.2f}", f"{(st.get('lon') or 0):.2f}",
+                f"{(st.get('velocity') or 0) * 1.94384:.0f}", reason), **kw)
+        self.btn_record.config(state="normal" if states else "disabled")
 
     def on_air_record(self):
         states = self._air_states
@@ -480,6 +806,7 @@ class TsmGui:
         self.tv_mnd = self._tree(f, ("date", "aircraft", "crossed", "adiz",
                                      "naval", "official"),
                                  (100, 80, 80, 80, 80, 80), height=18)
+        # rows with median-line crossings > 0 get the amber+bold 'warn' tag
         self.tv_mnd.pack(fill="both", expand=True, padx=8, pady=4)
 
     def _reload_mnd(self):
@@ -487,9 +814,12 @@ class TsmGui:
                       reverse=True)[:60]
         self.tv_mnd.delete(*self.tv_mnd.get_children())
         for d in rows:
+            tag = mnd_row_tag(d.get("crossed_median"))
+            kw = {} if not tag else {"tags": (tag,)}
             self.tv_mnd.insert("", "end", values=(
                 d["date"], d["aircraft_total"], d["crossed_median"],
-                d["entered_adiz"], d["vessels_naval"], d["vessels_official"]))
+                d["entered_adiz"], d["vessels_naval"], d["vessels_official"]),
+                **kw)
 
     def on_mnd(self):
         self._reload_mnd()
@@ -527,6 +857,7 @@ class TsmGui:
         self.tv_cable = self._tree(f, ("name", "segment", "status", "fault_date",
                                        "est_repair", "description"),
                                    (140, 80, 80, 90, 90, 300), height=18)
+        # active fault rows red, fresh repaired green, >30d repaired grey
         self.tv_cable.pack(fill="both", expand=True, padx=8, pady=4)
 
     def on_cable(self):
@@ -544,15 +875,20 @@ class TsmGui:
                 raise
 
         def done(faults):
-            self.tv_cable.delete(*self.tv_cable.get_children())
-            for fl in faults:
-                est = fl.get("estimated_repair") or fl.get("repair_date") or "-"
-                self.tv_cable.insert("", "end", values=(
-                    fl.get("name_zh", "-"), fl.get("segment", "-"),
-                    fl.get("status", "-"), fl.get("fault_date") or "-",
-                    est, (fl.get("description_zh") or "")[:60]))
+            self._fill_cable(faults)
 
         self._spawn(work, done, button=self.btn_cable)
+
+    def _fill_cable(self, faults):
+        """Populate the Cable tree with fault/repaired/stale tags (testable)."""
+        self.tv_cable.delete(*self.tv_cable.get_children())
+        for fl in faults:
+            est = fl.get("estimated_repair") or fl.get("repair_date") or "-"
+            tag = cable_row_tag(fl.get("status"), fl.get("fault_date"))
+            self.tv_cable.insert("", "end", values=(
+                fl.get("name_zh", "-"), fl.get("segment", "-"),
+                fl.get("status", "-"), fl.get("fault_date") or "-",
+                est, (fl.get("description_zh") or "")[:60]), tags=(tag,))
 
     # ── Markets ──
 
@@ -565,7 +901,7 @@ class TsmGui:
         self.btn_poly.pack(side="left")
         ttk.Label(bar, text="Polymarket (real, w=1.0) + Manifold (play, w=0.4) "
                             "— crowd beliefs, not forecasts").pack(side="left", padx=8)
-        self.txt_poly = tk.Text(f, height=16, width=110, state="disabled")
+        self.txt_poly = self._text(f, height=16, width=110, state="disabled")
         self.txt_poly.pack(fill="both", expand=True, padx=8, pady=4)
 
     def on_poly(self):
@@ -730,14 +1066,32 @@ class TsmGui:
                           "env; CLI --proxy always wins)").pack(anchor="w", padx=8)
         row2 = ttk.Frame(f)
         row2.pack(fill="x", padx=8, pady=8)
-        ttk.Label(row2, text=f"data dir: {paths.data_dir()}").pack(side="left")
-        ttk.Button(row2, text="Open data folder",
+        ttk.Label(row2, text="Theme:").pack(side="left")
+        self.var_theme = tk.StringVar(value=self.theme)
+        cb = ttk.Combobox(row2, textvariable=self.var_theme,
+                          values=["light", "dark"], state="readonly", width=8)
+        cb.pack(side="left", padx=6)
+        cb.bind("<<ComboboxSelected>>", lambda _e: self.on_theme_change())
+        ttk.Button(row2, text="Apply theme",
+                   command=self.on_theme_change).pack(side="left")
+        row3 = ttk.Frame(f)
+        row3.pack(fill="x", padx=8, pady=8)
+        ttk.Label(row3, text=f"data dir: {paths.data_dir()}").pack(side="left")
+        ttk.Button(row3, text="Open data folder",
                    command=self.on_open_datadir).pack(side="left", padx=8)
         info = ("Settings persist to gui_settings.json inside the data dir.\n"
                 "TSM_DATA_DIR env overrides the data dir location (highest priority).\n"
+                "Theme (light/dark) applies instantly and persists across restarts.\n"
                 "Linux needs python3-tk for this GUI; Windows/macOS official Python "
                 "ships tkinter.\nPillow is optional (satellite inline display only).")
         ttk.Label(f, text=info, justify="left").pack(anchor="w", padx=8, pady=8)
+
+    def on_theme_change(self):
+        theme = self.var_theme.get()
+        self.apply_theme(theme)
+        self.settings["theme"] = self.theme
+        dest = save_settings(self.settings)
+        self.set_status(f"theme -> {self.theme}; settings saved -> {dest}")
 
     def on_save_settings(self):
         self.settings["proxy"] = self.var_proxy.get().strip()
