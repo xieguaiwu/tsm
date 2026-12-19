@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from tsm import paths, sources
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 BASE_URL = "https://www.mnd.gov.tw"
@@ -269,25 +270,25 @@ def fetch_latest(n_days: int = 3, proxy=None) -> list[dict]:
 
 
 def run(args) -> int:
-    print(f"[OK] Taiwan MND PLA daily reports, fetching latest {args.days}")
+    print(tr(f"[OK] Taiwan MND PLA daily reports, fetching latest {args.days}"))
     try:
         reports = fetch_latest(args.days, proxy=args.proxy)
     except SourceUnavailable as e:
-        print(f"[WARN] MND site unavailable: {e}")
+        print(tr(f"[WARN] MND site unavailable: {e}"))
         return 0
     if reports:
         total = upsert_csv(reports)
-        print(f"[OK] upserted {len(reports)} reports; register now {total} days "
-              f"({paths.mnd_csv()})")
+        print(tr(f"[OK] upserted {len(reports)} reports; register now {total} days "
+                 f"({paths.mnd_csv()})"))
         for r in reports:
-            print(f"  {r['date']}  共機{r['aircraft_total']} 架次 "
-                  f"(中線 {r['crossed_median']}) 共艦{r['vessels_naval']} "
-                  f"公務船{r['vessels_official']}  區域: {','.join(r['adiz_regions']) or '-'}")
+            print(tr(f"  {r['date']}  共機{r['aircraft_total']} 架次 "
+                     f"(中線 {r['crossed_median']}) 共艦{r['vessels_naval']} "
+                     f"公務船{r['vessels_official']}  區域: {','.join(r['adiz_regions']) or '-'}"))
     else:
-        print("[WARN] no reports parsed today")
+        print(tr("[WARN] no reports parsed today"))
     roll = rolling(window=7)
-    print(f"[OK] 7d mean: aircraft {roll['aircraft']:.1f}, crossed-median "
-          f"{roll['crossed_median']:.1f}, naval {roll['naval']:.1f} "
-          f"(over {roll['days']} csv days)")
-    print("Counts are official ROC MND aggregates; 0600-0600 UTC+8 window.")
+    print(tr(f"[OK] 7d mean: aircraft {roll['aircraft']:.1f}, crossed-median "
+             f"{roll['crossed_median']:.1f}, naval {roll['naval']:.1f} "
+             f"(over {roll['days']} csv days)"))
+    print(tr("Counts are official ROC MND aggregates; 0600-0600 UTC+8 window."))
     return 0

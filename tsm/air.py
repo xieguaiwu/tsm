@@ -17,6 +17,7 @@ from datetime import date as _date
 from pathlib import Path
 
 from tsm import geo, paths
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable, http_get_json
 
 OPENSKY_URL = (
@@ -125,8 +126,8 @@ def air_class(state: dict) -> str:
 def render(states: list[dict]) -> str:
     summary = summarize(states)
     lines = [
-        f"total {summary['total']} aircraft | military {summary['military']} "
-        f"| suspect {summary['suspect']} | civil {summary['civil']} | unknown {summary['unknown']}",
+        tr(f"total {summary['total']} aircraft | military {summary['military']} "
+           f"| suspect {summary['suspect']} | civil {summary['civil']} | unknown {summary['unknown']}"),
     ]
     rows = []
     for st in states:
@@ -134,7 +135,7 @@ def render(states: list[dict]) -> str:
         if cls in ("military", "suspect"):
             rows.append((cls, st))
     if rows:
-        lines.append("-- military/suspect detail (low confidence, verify by eye) --")
+        lines.append(tr("-- military/suspect detail (low confidence, verify by eye) --"))
         lines.append("class     callsign  lat     lon     vel(kts)  reason")
         for cls, st in rows:
             lines.append(
@@ -152,18 +153,18 @@ def fetch_states(proxy=None):
 
 
 def run(args) -> int:
-    print("[OK] OpenSky anonymous, bbox 117-124E 21-26.5N")
+    print(tr("[OK] OpenSky anonymous, bbox 117-124E 21-26.5N"))
     try:
         payload = fetch_states(proxy=args.proxy)
     except SourceUnavailable as e:
-        print(f"[WARN] OpenSky unavailable: {e}")
+        print(tr(f"[WARN] OpenSky unavailable: {e}"))
         return 0
     states = parse_states(payload)
     stored = record(states)
     summary = summarize(states)
     roll = rolling_avg(window=7)
-    print(f"[OK] history: {stored} days stored; 7d mean military+suspect "
-          f"{roll['military_plus_suspect']:.1f}")
+    print(tr(f"[OK] history: {stored} days stored; 7d mean military+suspect "
+             f"{roll['military_plus_suspect']:.1f}"))
     print(render(states))
-    print("Classification is heuristic, low confidence — not an intelligence product.")
+    print(tr("Classification is heuristic, low confidence — not an intelligence product."))
     return 0

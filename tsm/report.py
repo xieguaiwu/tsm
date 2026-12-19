@@ -10,6 +10,7 @@ import time
 from datetime import date, datetime
 
 from tsm import air, cable, geo, mnd, paths, poly, wx, index_ as idx
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 
@@ -75,30 +76,31 @@ def gather(proxy=None) -> dict:
 
 def render(b: dict) -> str:
     d = b["generated_at"][:10]
-    lines = [f"━━━ 台海动况简报 {d} ━━━"]
+    lines = [tr(f"━━━ 台海动况简报 {d} ━━━")]
     m = b.get("mnd", {})
-    lines.append(f"[MND官方] 7d均值: 共機 {m.get('aircraft', 0):.1f} 架次 | "
-                 f"逾越中線 {m.get('crossed_median', 0):.1f} | 共艦 {m.get('naval', 0):.1f} "
-                 f"({m.get('days', 0)} csv days)")
+    lines.append(tr("[MND官方] 7d均值: 共機 {a} 架次 | 逾越中線 {c} | 共艦 {n} "
+                    "({d} csv days)").format(
+        a=f"{m.get('aircraft', 0):.1f}", c=f"{m.get('crossed_median', 0):.1f}",
+        n=f"{m.get('naval', 0):.1f}", d=m.get("days", 0)))
     a = b.get("air_live")
     if a:
-        lines.append(f"[空情] {a['total']} 架在空 (military {a['military']} / "
-                     f"suspect {a['suspect']}，启发式低置信)")
+        lines.append(tr(f"[空情] {a['total']} 架在空 (military {a['military']} / "
+                        f"suspect {a['suspect']}，启发式低置信)"))
     s = b.get("sea")
     if s and s.get("wave_max_today") is not None:
-        lines.append(f"[海况] 今日最大浪 {s['wave_max_today']:.1f} m → {s['class']}")
+        lines.append(tr(f"[海况] 今日最大浪 {s['wave_max_today']:.1f} m → {s['class']}"))
     c = b.get("cable", {})
-    lines.append(f"[海缆] 活动故障 {c.get('active_faults', 0)} 条；海峡/马祖方向 "
-                 f"{len(c.get('strait_matsu', []))} 条")
+    lines.append(tr(f"[海缆] 活动故障 {c.get('active_faults', 0)} 条；海峡/马祖方向 "
+                    f"{len(c.get('strait_matsu', []))} 条"))
     for line in c.get("strait_matsu", []):
-        lines.append(f"    - {line}")
+        lines.append(f"    - {line}")   # raw source data — never translated
     mk = b.get("market", {})
     if mk.get("prob") is not None:
-        lines.append(f"[市场] P(动武) = {mk['prob'] * 100:.1f}% [{mk.get('source')}]")
+        lines.append(tr(f"[市场] P(动武) = {mk['prob'] * 100:.1f}% [{mk.get('source')}]"))
     g = b.get("gzei", {})
-    lines.append(f"[GZEI] {g.get('gzei', '--')} {g.get('level', '')} "
-                 f"(confidence {g.get('confidence', '--')})")
-    lines.append("启发式合成指标，非情报产品。")
+    lines.append(tr(f"[GZEI] {g.get('gzei', '--')} {g.get('level', '')} "
+                    f"(confidence {g.get('confidence', '--')})"))
+    lines.append(tr("启发式合成指标，非情报产品。"))
     return "\n".join(lines)
 
 
@@ -113,5 +115,5 @@ def run(args) -> int:
         tmp = dest.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(brief, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(dest)
-        print(f"[OK] snapshot -> {dest}")
+        print(tr(f"[OK] snapshot -> {dest}"))
     return 0

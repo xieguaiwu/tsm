@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urljoin  # noqa: F401 (kept for parity with upstream)
 
 from tsm import paths, sources
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 MODA_URL = "https://moda.gov.tw/major-policies/subseacable/fault/1749"
@@ -212,29 +213,30 @@ def save_status(faults: list[dict], path: Path | None = None) -> Path:
 def run(args) -> int:
     from tsm.sources import http_get
 
-    print("[OK] MODA 海纜障礙狀況, fetching")
+    print(tr("[OK] MODA 海纜障礙狀況, fetching"))
     try:
         html = http_get(MODA_URL, proxy=args.proxy).decode("utf-8", "replace")
     except SourceUnavailable as e:
         cached = load_status()
         if cached:
-            print(f"[WARN] MODA unreachable ({e}); cached snapshot {cached.get('updated_at', '?')}")
+            print(tr(f"[WARN] MODA unreachable ({e}); cached snapshot "
+                     f"{cached.get('updated_at', '?')}"))
             print(render(cached.get("faults") or []))
             return 0
-        print(f"[WARN] MODA unreachable and no cache: {e}")
+        print(tr(f"[WARN] MODA unreachable and no cache: {e}"))
         return 0
     faults = parse_faults(html)
     active = [f for f in faults if f["status"] == "fault"]
     status_path = save_status(faults)
-    print(f"[OK] {len(faults)} entries, {len(active)} active faults -> {status_path}")
+    print(tr(f"[OK] {len(faults)} entries, {len(active)} active faults -> {status_path}"))
     print(render(faults))
     return 0
 
 
 def render(faults: list[dict]) -> str:
     if not faults:
-        return "  (no fault entries parsed)"
-    lines = ["cable          seg     status   fault_date  estimated  description"]
+        return tr("  (no fault entries parsed)")
+    lines = [tr("cable          seg     status   fault_date  estimated  description")]
     for f in faults:
         est = f.get("estimated_repair") or f.get("repair_date") or "-"
         lines.append(f"{f['name_zh']:<13} {f['segment']:<7} {f['status']:<8} "

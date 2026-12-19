@@ -42,8 +42,9 @@ try:
 except ImportError:
     HAS_PIL = False
 
-from tsm import (air, cable, geo, index_ as idx, mnd, paths, poly, report, sat,
-                 sources, watch, wx, zones)
+from tsm import (air, cable, geo, i18n, index_ as idx, mnd, paths, poly,
+                 report, sat, sources, watch, wx, zones)
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 SETTINGS_FILE = "gui_settings.json"
@@ -188,13 +189,16 @@ def contribution_tag(value) -> str:
 
 def air_error_message(err: Exception | None) -> str:
     """Actionable three-part hint for OpenSky being unreachable.
-    Field reality: direct TLS to OpenSky gets SNI-reset; clash EU exit works."""
-    detail = str(err) if err else "unknown error"
-    return ("OpenSky unreachable — this is a network-layer failure, not a tsm "
-            f"bug (direct TLS is often SNI-reset; detail: {detail}).\n"
-            "Fix: set a proxy in Settings (e.g. http://127.0.0.1:7897) or switch "
-            "your clash node — EU exit nodes reach OpenSky in ~0.6s.\n"
-            "Official MND data is unaffected — check the MND tab meanwhile.")
+    Field reality: direct TLS to OpenSky gets SNI-reset; clash EU exit works.
+    Fragments go through tr() so zh-TW users get the full hint."""
+    detail = str(err) if err else tr("unknown error")
+    return (tr("OpenSky unreachable — this is a network-layer failure, not a tsm "
+               "bug (direct TLS is often SNI-reset; detail: ")
+            + f"{detail}).\n"
+            + tr("Fix: set a proxy in Settings (e.g. http://127.0.0.1:7897) or switch "
+                 "your clash node — EU exit nodes reach OpenSky in ~0.6s.")
+            + "\n"
+            + tr("Official MND data is unaffected — check the MND tab meanwhile."))
 
 
 # ────────────────────────── pure helpers (no widgets) ──────────────────────────
@@ -292,10 +296,11 @@ def fmt_prob(p) -> str:
 
 
 def overview_lines(brief: dict | None) -> list[str]:
-    """Overview text from a report snapshot; tolerant of missing sections."""
+    """Overview text from a report snapshot; tolerant of missing sections.
+    Every line goes through tr() (zh-CN → identity, zh-TW → translated)."""
     if not brief:
-        return ["(no report snapshot yet — run `tsm report` or press "
-                "'Compute live GZEI')"]
+        return [tr("(no report snapshot yet — run `tsm report` or press "
+                   "'Compute live GZEI')")]
     lines = [f"snapshot: {str(brief.get('generated_at', '?'))[:16]}"]
     g = brief.get("gzei") or {}
     lines.append(f"GZEI {g.get('gzei', '--')}  level: {g.get('level', '--')}  "
@@ -323,14 +328,16 @@ def overview_lines(brief: dict | None) -> list[str]:
     mk = brief.get("market") or {}
     lines.append(f"market P(动武): {fmt_prob(mk.get('prob'))} "
                  f"[{mk.get('source', '--')}]")
-    lines.append("GZEI 是启发式合成指标，非情报产品。")
-    return lines
+    lines.append(tr("GZEI 是启发式合成指标，非情报产品。"))
+    return [tr(line) for line in lines]
 
 
 def gzei_component_lines(out: dict) -> list[str]:
-    """Component breakdown lines from index_.compute output."""
-    lines = [f"GZEI = {out.get('gzei', '--')}  level: {out.get('level', '--')}  "
-             f"confidence: {out.get('confidence', '--')}"]
+    """Component breakdown lines from index_.compute output.
+    Only the summary line is translated; part names are code identifiers
+    (naval_notam_norm ...) and must stay raw."""
+    lines = [tr(f"GZEI = {out.get('gzei', '--')}  level: {out.get('level', '--')}  "
+                f"confidence: {out.get('confidence', '--')}")]
     for name, p in (out.get("parts") or {}).items():
         mark = p.get("status") if p.get("status") != "OK" else f"{p.get('value', 0):.2f}"
         lines.append(f"  {name:<24} w={p.get('weight', 0):.2f}  {mark}")
@@ -346,6 +353,9 @@ class TsmGui:
         self.root = root
         self.cli_proxy = proxy
         self.settings = load_settings()
+        # language: TSM_LANG env > saved settings lang > system locale
+        i18n.set_lang(i18n.resolve_lang(
+            settings_lang=self.settings.get("lang")))
         self._sat_photo = None   # keep PhotoImage refs (tk GC would blank them)
         self._sat_path = None
         self._air_states: list[dict] = []
@@ -357,11 +367,11 @@ class TsmGui:
         self.theme = (self.settings.get("theme")
                       if self.settings.get("theme") in THEMES else "light")
 
-        root.title("tsm — Taiwan Strait Monitor")
+        root.title(tr("tsm — Taiwan Strait Monitor"))
         root.geometry("1000x700")
         self.nb = ttk.Notebook(root)
         self.nb.pack(fill="both", expand=True)
-        self.status = ttk.Label(root, text="ready", anchor="w")
+        self.status = ttk.Label(root, text=tr("ready"), anchor="w")
         self.status.pack(fill="x", side="bottom")
 
         self._build_overview()
@@ -457,7 +467,7 @@ class TsmGui:
             fg = c["bg"] or c["fg"]   # 极高: dark-red plate color reads on both bgs
         else:
             fg = t["fg"]
-        self.status.config(text=text, foreground=fg)
+        self.status.config(text=tr(text), foreground=fg)
 
     def _spawn(self, work, on_done, button=None, busy="fetching...",
                on_error=None) -> None:
@@ -515,7 +525,7 @@ class TsmGui:
     def _tree(self, f, cols, widths, height=14):
         tv = ttk.Treeview(f, columns=cols, show="headings", height=height)
         for c, w in zip(cols, widths):
-            tv.heading(c, text=c)
+            tv.heading(c, text=tr(c))
             tv.column(c, width=w, anchor="center")
         self._trees.append(tv)
         return tv
@@ -529,26 +539,26 @@ class TsmGui:
 
     def _build_overview(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Overview")
+        self.nb.add(f, text=tr("Overview"))
         top = ttk.Frame(f)
         top.pack(fill="x", padx=8, pady=6)
         self.gzei_big = ttk.Label(top, text="--", font=("TkDefaultFont", 28, "bold"))
         self.gzei_big.pack(side="left")
         self.gzei_level = ttk.Label(top, text="", font=("TkDefaultFont", 13))
         self.gzei_level.pack(side="left", padx=12)
-        self.btn_gzei = ttk.Button(top, text="Compute live GZEI", command=self.on_gzei)
+        self.btn_gzei = ttk.Button(top, text=tr("Compute live GZEI"), command=self.on_gzei)
         self.btn_gzei.pack(side="right")
         self.txt_overview = self._text(f, height=13, width=110, state="disabled")
         self.txt_overview.pack(fill="both", expand=True, padx=8, pady=4)
         row = ttk.Frame(f)
         row.pack(fill="x", padx=8, pady=2)
         self.auto_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="auto-refresh every", variable=self.auto_var,
+        ttk.Checkbutton(row, text=tr("auto-refresh every"), variable=self.auto_var,
                         command=self._toggle_auto).pack(side="left")
         self.auto_min = tk.IntVar(value=30)
         ttk.Spinbox(row, from_=1, to=360, textvariable=self.auto_min,
                     width=5).pack(side="left", padx=4)
-        ttk.Label(row, text="min (watch one_cycle)").pack(side="left")
+        ttk.Label(row, text=tr("min (watch one_cycle)")).pack(side="left")
         self.txt_watch = self._text(f, height=7, width=110, state="disabled")
         self.txt_watch.pack(fill="both", expand=False, padx=8, pady=4)
 
@@ -588,8 +598,8 @@ class TsmGui:
         g = (brief or {}).get("gzei") or {}
         level = g.get("level")
         self.gzei_big.config(text=str(g.get("gzei", "--")))
-        self.gzei_level.config(text=f"{level or ''}  "
-                                    f"(confidence {g.get('confidence', '--')})")
+        self.gzei_level.config(text=tr(f"{level or ''}  "
+                                       f"(confidence {g.get('confidence', '--')})"))
         self._apply_gzei(level)
         # line 2 of overview_lines is the GZEI summary line
         self._style_overview(gzei_line=2 if g else None, pairs=[])
@@ -611,8 +621,8 @@ class TsmGui:
             comp = gzei_component_lines(out)
             self._set_text(self.txt_overview, "\n".join(notes + [""] + comp))
             self.gzei_big.config(text=f"{out['gzei']:.1f}")
-            self.gzei_level.config(text=f"{out['level']}  "
-                                        f"(confidence {out['confidence']})")
+            self.gzei_level.config(text=tr(f"{out['level']}  "
+                                           f"(confidence {out['confidence']})"))
             self._apply_gzei(out["level"])
             # comp[0] is the GZEI line → text line len(notes)+2; parts follow in
             # index_.compute order; tint air/crossed/sea by contribution.
@@ -660,13 +670,13 @@ class TsmGui:
 
     def _build_wx(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Sea State")
+        self.nb.add(f, text=tr("Sea State"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        self.btn_wx = ttk.Button(bar, text="Refresh", command=self.on_wx)
+        self.btn_wx = ttk.Button(bar, text=tr("Refresh"), command=self.on_wx)
         self.btn_wx.pack(side="left")
-        ttk.Label(bar, text="Open-Meteo Marine — 5 strait points, "
-                            "14-day daily max wave (m)").pack(side="left", padx=8)
+        ttk.Label(bar, text=tr("Open-Meteo Marine — 5 strait points, "
+                               "14-day daily max wave (m)")).pack(side="left", padx=8)
         self.tv_wx = self._tree(f, ("date", "P1", "P2", "P3", "P4", "P5", "flag"),
                                 (100, 60, 60, 60, 60, 60, 60), height=15)
         # row tags: ok=green landing window / warn=amber / danger=red / nodata=grey
@@ -712,16 +722,16 @@ class TsmGui:
 
     def _build_air(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Air")
+        self.nb.add(f, text=tr("Air"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        self.btn_air = ttk.Button(bar, text="Refresh", command=self.on_air)
+        self.btn_air = ttk.Button(bar, text=tr("Refresh"), command=self.on_air)
         self.btn_air.pack(side="left")
-        self.btn_record = ttk.Button(bar, text="Record to history",
+        self.btn_record = ttk.Button(bar, text=tr("Record to history"),
                                      command=self.on_air_record, state="disabled")
         self.btn_record.pack(side="left", padx=6)
-        self.lbl_air = ttk.Label(bar, text="OpenSky anonymous — heuristic "
-                                           "classification (low confidence)")
+        self.lbl_air = ttk.Label(bar, text=tr("OpenSky anonymous — heuristic "
+                                              "classification (low confidence)"))
         self.lbl_air.pack(side="left", padx=8)
         self.tv_air = self._tree(f, ("class", "callsign", "lat", "lon",
                                      "vel_kts", "reason"),
@@ -761,9 +771,9 @@ class TsmGui:
         self._hide_air_error()
         self._air_states = states
         s = air.summarize(states)
-        self.lbl_air.config(text=f"total {s['total']} | military {s['military']} "
-                                 f"| suspect {s['suspect']} | civil {s['civil']} "
-                                 f"| unknown {s['unknown']}")
+        self.lbl_air.config(text=tr(f"total {s['total']} | military {s['military']} "
+                                    f"| suspect {s['suspect']} | civil {s['civil']} "
+                                    f"| unknown {s['unknown']}"))
         self.tv_air.delete(*self.tv_air.get_children())
         for st in states:
             cls, reason = air.classify(st)
@@ -792,17 +802,17 @@ class TsmGui:
 
     def _build_mnd(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="MND")
+        self.nb.add(f, text=tr("MND"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        self.btn_mnd = ttk.Button(bar, text="Refresh (local CSV)",
+        self.btn_mnd = ttk.Button(bar, text=tr("Refresh (local CSV)"),
                                   command=self.on_mnd)
         self.btn_mnd.pack(side="left")
-        self.btn_mnd_fetch = ttk.Button(bar, text="Fetch latest (online)",
+        self.btn_mnd_fetch = ttk.Button(bar, text=tr("Fetch latest (online)"),
                                         command=self.on_mnd_fetch)
         self.btn_mnd_fetch.pack(side="left", padx=6)
-        ttk.Label(bar, text="official ROC MND daily PLA counts "
-                            "(0600-0600 UTC+8 window)").pack(side="left", padx=8)
+        ttk.Label(bar, text=tr("official ROC MND daily PLA counts "
+                               "(0600-0600 UTC+8 window)")).pack(side="left", padx=8)
         self.tv_mnd = self._tree(f, ("date", "aircraft", "crossed", "adiz",
                                      "naval", "official"),
                                  (100, 80, 80, 80, 80, 80), height=18)
@@ -847,13 +857,13 @@ class TsmGui:
 
     def _build_cable(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Cable")
+        self.nb.add(f, text=tr("Cable"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        self.btn_cable = ttk.Button(bar, text="Refresh", command=self.on_cable)
+        self.btn_cable = ttk.Button(bar, text=tr("Refresh"), command=self.on_cable)
         self.btn_cable.pack(side="left")
-        ttk.Label(bar, text="MODA 海纜障礙狀況 — falls back to cached snapshot "
-                            "when unreachable").pack(side="left", padx=8)
+        ttk.Label(bar, text=tr("MODA 海纜障礙狀況 — falls back to cached snapshot "
+                               "when unreachable")).pack(side="left", padx=8)
         self.tv_cable = self._tree(f, ("name", "segment", "status", "fault_date",
                                        "est_repair", "description"),
                                    (140, 80, 80, 90, 90, 300), height=18)
@@ -894,13 +904,13 @@ class TsmGui:
 
     def _build_markets(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Markets")
+        self.nb.add(f, text=tr("Markets"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        self.btn_poly = ttk.Button(bar, text="Refresh", command=self.on_poly)
+        self.btn_poly = ttk.Button(bar, text=tr("Refresh"), command=self.on_poly)
         self.btn_poly.pack(side="left")
-        ttk.Label(bar, text="Polymarket (real, w=1.0) + Manifold (play, w=0.4) "
-                            "— crowd beliefs, not forecasts").pack(side="left", padx=8)
+        ttk.Label(bar, text=tr("Polymarket (real, w=1.0) + Manifold (play, w=0.4) "
+                               "— crowd beliefs, not forecasts")).pack(side="left", padx=8)
         self.txt_poly = self._text(f, height=16, width=110, state="disabled")
         self.txt_poly.pack(fill="both", expand=True, padx=8, pady=4)
 
@@ -917,25 +927,25 @@ class TsmGui:
 
     def _build_sat(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Sat")
+        self.nb.add(f, text=tr("Sat"))
         bar = ttk.Frame(f)
         bar.pack(fill="x", padx=8, pady=4)
-        ttk.Label(bar, text="date (YYYY-MM-DD):").pack(side="left")
+        ttk.Label(bar, text=tr("date (YYYY-MM-DD):")).pack(side="left")
         self.sat_date = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d"))
         ttk.Entry(bar, textvariable=self.sat_date, width=12).pack(side="left", padx=4)
-        self.btn_sat = ttk.Button(bar, text="Download latest truecolor",
+        self.btn_sat = ttk.Button(bar, text=tr("Download latest truecolor"),
                                   command=self.on_sat)
         self.btn_sat.pack(side="left", padx=6)
-        self.btn_sat_open = ttk.Button(bar, text="Open with system viewer",
+        self.btn_sat_open = ttk.Button(bar, text=tr("Open with system viewer"),
                                        command=self.on_sat_open, state="disabled")
         self.btn_sat_open.pack(side="left", padx=6)
-        self.lbl_sat = ttk.Label(f, text="(no image loaded)")
+        self.lbl_sat = ttk.Label(f, text=tr("(no image loaded)"))
         self.lbl_sat.pack(fill="both", expand=True, padx=8, pady=4)
         if not HAS_PIL:
             ttk.Label(f, foreground="#8a6d3b", wraplength=900, justify="left",
-                      text="Pillow not installed: GIBS JPEG tiles cannot be shown "
-                           "inline (Tk PhotoImage reads PNG/GIF). Download, then "
-                           "'Open with system viewer' — or pip install Pillow."
+                      text=tr("Pillow not installed: GIBS JPEG tiles cannot be shown "
+                              "inline (Tk PhotoImage reads PNG/GIF). Download, then "
+                              "'Open with system viewer' — or pip install Pillow.")
                       ).pack(fill="x", padx=8, pady=2)
 
     def _show_image(self, path) -> bool:
@@ -998,23 +1008,23 @@ class TsmGui:
 
     def _build_zones(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Zones")
+        self.nb.add(f, text=tr("Zones"))
         self.tv_zones = self._tree(f, ("name", "end_date", "status", "source"),
                                    (200, 110, 80, 260), height=14)
         self.tv_zones.pack(fill="both", expand=True, padx=8, pady=4)
         form = ttk.Frame(f)
         form.pack(fill="x", padx=8, pady=4)
-        ttk.Label(form, text="name:").pack(side="left")
+        ttk.Label(form, text=tr("name:")).pack(side="left")
         self.z_name = tk.StringVar()
         ttk.Entry(form, textvariable=self.z_name, width=18).pack(side="left", padx=3)
-        ttk.Label(form, text="end (YYYY-MM-DD):").pack(side="left")
+        ttk.Label(form, text=tr("end (YYYY-MM-DD):")).pack(side="left")
         self.z_end = tk.StringVar()
         ttk.Entry(form, textvariable=self.z_end, width=12).pack(side="left", padx=3)
-        ttk.Label(form, text="source:").pack(side="left")
+        ttk.Label(form, text=tr("source:")).pack(side="left")
         self.z_src = tk.StringVar()
         ttk.Entry(form, textvariable=self.z_src, width=24).pack(side="left", padx=3)
-        ttk.Button(form, text="Add", command=self.on_zone_add).pack(side="left", padx=3)
-        ttk.Button(form, text="Remove selected",
+        ttk.Button(form, text=tr("Add"), command=self.on_zone_add).pack(side="left", padx=3)
+        ttk.Button(form, text=tr("Remove selected"),
                    command=self.on_zone_rm).pack(side="left", padx=3)
         self._reload_zones()
 
@@ -1022,7 +1032,8 @@ class TsmGui:
         today = datetime.now().strftime("%Y-%m-%d")
         self.tv_zones.delete(*self.tv_zones.get_children())
         for z in zones.load_all():
-            status = "ACTIVE" if (z.get("end_date") or "0000") >= today else "expired"
+            status = (tr("ACTIVE") if (z.get("end_date") or "0000") >= today
+                      else tr("expired"))
             self.tv_zones.insert("", "end", values=(
                 z.get("name", "-"), z.get("end_date", "-"), status,
                 z.get("source", "-")))
@@ -1054,37 +1065,57 @@ class TsmGui:
 
     def _build_settings(self):
         f = ttk.Frame(self.nb)
-        self.nb.add(f, text="Settings")
+        self.nb.add(f, text=tr("Settings"))
         row1 = ttk.Frame(f)
         row1.pack(fill="x", padx=8, pady=8)
-        ttk.Label(row1, text="HTTP proxy:").pack(side="left")
+        ttk.Label(row1, text=tr("HTTP proxy:")).pack(side="left")
         self.var_proxy = tk.StringVar(value=self.settings.get("proxy") or "")
         ttk.Entry(row1, textvariable=self.var_proxy,
                   width=32).pack(side="left", padx=6)
-        ttk.Button(row1, text="Save", command=self.on_save_settings).pack(side="left")
-        ttk.Label(f, text="(empty = env proxy / direct; a saved value wins over "
-                          "env; CLI --proxy always wins)").pack(anchor="w", padx=8)
+        ttk.Button(row1, text=tr("Save"),
+                   command=self.on_save_settings).pack(side="left")
+        ttk.Label(f, text=tr("(empty = env proxy / direct; a saved value wins over "
+                             "env; CLI --proxy always wins)")).pack(anchor="w", padx=8)
         row2 = ttk.Frame(f)
         row2.pack(fill="x", padx=8, pady=8)
-        ttk.Label(row2, text="Theme:").pack(side="left")
+        ttk.Label(row2, text=tr("Theme:")).pack(side="left")
         self.var_theme = tk.StringVar(value=self.theme)
         cb = ttk.Combobox(row2, textvariable=self.var_theme,
                           values=["light", "dark"], state="readonly", width=8)
         cb.pack(side="left", padx=6)
         cb.bind("<<ComboboxSelected>>", lambda _e: self.on_theme_change())
-        ttk.Button(row2, text="Apply theme",
+        ttk.Button(row2, text=tr("Apply theme"),
                    command=self.on_theme_change).pack(side="left")
+        row_lang = ttk.Frame(f)
+        row_lang.pack(fill="x", padx=8, pady=8)
+        ttk.Label(row_lang, text=tr("Language:")).pack(side="left")
+        self.var_lang = tk.StringVar(value=i18n.current())
+        lang_cb = ttk.Combobox(row_lang, textvariable=self.var_lang,
+                               values=["zh-CN", "zh-TW"], state="readonly",
+                               width=8)
+        lang_cb.pack(side="left", padx=6)
+        lang_cb.bind("<<ComboboxSelected>>", lambda _e: self.on_lang_change())
         row3 = ttk.Frame(f)
         row3.pack(fill="x", padx=8, pady=8)
-        ttk.Label(row3, text=f"data dir: {paths.data_dir()}").pack(side="left")
-        ttk.Button(row3, text="Open data folder",
+        ttk.Label(row3, text=tr("data dir: ") + str(paths.data_dir())).pack(side="left")
+        ttk.Button(row3, text=tr("Open data folder"),
                    command=self.on_open_datadir).pack(side="left", padx=8)
-        info = ("Settings persist to gui_settings.json inside the data dir.\n"
-                "TSM_DATA_DIR env overrides the data dir location (highest priority).\n"
-                "Theme (light/dark) applies instantly and persists across restarts.\n"
-                "Linux needs python3-tk for this GUI; Windows/macOS official Python "
-                "ships tkinter.\nPillow is optional (satellite inline display only).")
+        info = tr("Settings persist to gui_settings.json inside the data dir.\n"
+                  "TSM_DATA_DIR env overrides the data dir location (highest priority).\n"
+                  "Theme (light/dark) applies instantly and persists across restarts.\n"
+                  "Linux needs python3-tk for this GUI; Windows/macOS official Python "
+                  "ships tkinter.\nPillow is optional (satellite inline display only).")
         ttk.Label(f, text=info, justify="left").pack(anchor="w", padx=8, pady=8)
+
+    def on_lang_change(self):
+        """Persist the language choice; simple-reliable semantics: the new
+        language fully applies after a GUI restart (status bar says so)."""
+        lang = self.var_lang.get()
+        i18n.set_lang(lang)
+        self.settings["lang"] = lang
+        dest = save_settings(self.settings)
+        self.set_status(tr("language saved — restart the GUI to apply everywhere")
+                        + f" -> {dest}")
 
     def on_theme_change(self):
         theme = self.var_theme.get()
@@ -1108,14 +1139,14 @@ class TsmGui:
 def run(args) -> int:
     """CLI entry: `tsm gui [--proxy URL]`."""
     if not TK_OK:
-        print("[FAIL] tkinter not available — Linux: install python3-tk; "
-              "Windows/macOS official Python includes it.")
+        print(tr("[FAIL] tkinter not available — Linux: install python3-tk; "
+                 "Windows/macOS official Python includes it."))
         return 2
     root = tk.Tk()
     try:
         TsmGui(root, proxy=getattr(args, "proxy", None))
         root.mainloop()
     except tk.TclError as e:
-        print(f"[FAIL] cannot start GUI (no display?): {e}")
+        print(f"{tr('cannot start GUI (no display?)')}: {e}")
         return 2
     return 0

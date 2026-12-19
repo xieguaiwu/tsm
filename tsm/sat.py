@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from tsm import paths, sources
+from tsm.i18n import tr
 
 LAYER_CANDIDATES = [  # first hit wins; VIIRS_SNPP stopped 2026-11-02 per GIBS caps
     "MODIS_Aqua_CorrectedReflectance_TrueColor",
@@ -118,17 +119,17 @@ def run(args) -> int:
     try:
         date.fromisoformat(date_str)
     except ValueError:
-        print(f"[FAIL] --date must be YYYY-MM-DD, got: {date_str}")
+        print(tr(f"[FAIL] --date must be YYYY-MM-DD, got: {date_str}"))
         return 2
     try:
         dest, used = save_image(STRAIT_BBOX, date_str, proxy=args.proxy)
     except Exception as e:
-        print(f"[FAIL] GIBS download failed: {e}")
+        print(tr(f"[FAIL] GIBS download failed: {e}"))
         return 1
     if dest is None:
-        print(f"[FAIL] no GIBS data within 10 days back from {date_str}")
+        print(tr(f"[FAIL] no GIBS data within 10 days back from {date_str}"))
         return 1
     kb = dest.stat().st_size / 1024
-    note = "" if used == date_str else f" (data lag: newest available {used})"
-    print(f"[OK] saved {dest} ({kb:.0f} KB){note}")
+    note = "" if used == date_str else tr(f" (data lag: newest available {used})")
+    print(tr(f"[OK] saved {dest} ({kb:.0f} KB){note}"))
     return 0

@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from tsm import paths
+from tsm.i18n import tr
 
 
 def load_all(path: Path | None = None) -> list[dict]:
@@ -57,10 +58,11 @@ def render(path: Path | None = None) -> str:
     today = datetime.now().strftime("%Y-%m-%d")
     zones = load_all(path)
     if not zones:
-        return "[OK] zones register empty"
-    lines = ["name                          end_date    status   source"]
+        return tr("[OK] zones register empty")
+    lines = [tr("name                          end_date    status   source")]
     for z in zones:
-        status = "ACTIVE" if (z.get("end_date") or "0000") >= today else "expired"
+        status = (tr("ACTIVE") if (z.get("end_date") or "0000") >= today
+                  else tr("expired"))
         lines.append(f"{z.get('name', '-'):<30}{z.get('end_date', '-'):<12}{status:<8}  {z.get('source', '-')}")
     return "\n".join(lines)
 
@@ -71,18 +73,18 @@ def run(args) -> int:
         return 0
     if args.zones_cmd == "add":
         if not (args.name and args.end):
-            print("[FAIL] zones add needs --name and --end YYYY-MM-DD")
+            print(tr("[FAIL] zones add needs --name and --end YYYY-MM-DD"))
             return 2
         try:
             n = add(args.name, args.end, args.source or "")
         except ValueError as e:
-            print(f"[FAIL] {e}")
+            print(tr(f"[FAIL] {e}"))
             return 2
-        print(f"[OK] zone added; register now holds {n} entries")
+        print(tr(f"[OK] zone added; register now holds {n} entries"))
         return 0
     if args.zones_cmd == "rm":
         n = remove(args.name or "")
-        print(f"[OK] zone removed; register now holds {n} entries")
+        print(tr(f"[OK] zone removed; register now holds {n} entries"))
         return 0
-    print("[FAIL] unknown zones command")
+    print(tr("[FAIL] unknown zones command"))
     return 2

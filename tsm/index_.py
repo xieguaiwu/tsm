@@ -12,6 +12,7 @@ import json
 from datetime import datetime
 
 from tsm import air, geo, mnd, paths, wx
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 # weights — mirrored from docs/formula.md v0.3.0 (421-day MND calibration)
@@ -163,12 +164,13 @@ def gather(proxy=None) -> tuple[dict, list[str]]:
 
 
 def render(out: dict, notes: list[str]) -> str:
-    lines = list(notes)
-    lines.append(f"GZEI = {out['gzei']:.1f}  level: {out['level']}  confidence: {out['confidence']}")
+    lines = [tr(n) for n in notes]
+    lines.append(tr(f"GZEI = {out['gzei']:.1f}  level: {out['level']}  "
+                    f"confidence: {out['confidence']}"))
     for name, p in out["parts"].items():
         mark = p["status"] if p["status"] != "OK" else f"{p['value']:.2f}"
         lines.append(f"  {name:<24} w={p['weight']:.2f}  {mark}")
-    lines.append("GZEI 是启发式合成指标，非情报产品。")
+    lines.append(tr("GZEI 是启发式合成指标，非情报产品。"))
     return "\n".join(lines)
 
 

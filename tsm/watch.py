@@ -9,6 +9,7 @@ import time
 from datetime import datetime
 
 from tsm import air, geo, index_, wx
+from tsm.i18n import tr
 from tsm.sources import SourceUnavailable
 
 
@@ -43,11 +44,11 @@ def one_cycle(proxy=None) -> str:
     except Exception:
         gzei, level = "--", "--"
     parts = []
-    parts.append(f"GZEI={gzei} {level}")
+    parts.append(f"GZEI={gzei} {tr(level) if level != '--' else level}")
     parts.append(f"wave_max={'--' if wave_max is None else f'{wave_max:.1f}m'}")
     parts.append("aircraft=" + ("--" if total is None else
                                 f"{total}({military}M/{suspect}S)"))
-    return f"[OK] {ts} " + " | ".join(parts)
+    return tr(f"[OK] {ts} " + " | ".join(parts))
 
 
 def run(args) -> int:

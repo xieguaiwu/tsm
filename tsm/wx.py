@@ -10,6 +10,7 @@ Sea-state thresholds (literature-derived, see docs/formula.md):
 from datetime import datetime
 
 from tsm import geo, sources
+from tsm.i18n import tr
 
 MARINE_URL = (
     "https://marine-api.open-meteo.com/v1/marine"
@@ -46,7 +47,7 @@ def render_table(fetched):
     """Render the 14-day grid: rows = days, columns = points (max wave, m)."""
     ok = [d for d in fetched if not d.get("unavail")]
     if not ok:
-        return "[FAIL] no marine data available (all points unavailable)"
+        return tr("[FAIL] no marine data available (all points unavailable)")
     days = ok[0]["daily"]["time"]
     lines = []
     header_pts = " | ".join(f"P{i + 1}" for i in range(len(fetched)))
@@ -71,19 +72,19 @@ def render_month_table() -> str:
     """Literature-constant amphibious-window table, best months first."""
     scores = geo.MONTH_WINDOW_SCORES
     rows = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-    lines = ["month window (literature constants; 10 = best):"]
+    lines = [tr("month window (literature constants; 10 = best):")]
     for month, score in rows:
         lines.append(f"  {month:2d}  {score:.1f}")
     now_month = datetime.now().month
-    lines.append(f"current month {now_month:2d}: score {scores[now_month]:.1f}/10")
+    lines.append(tr(f"current month {now_month:2d}: score {scores[now_month]:.1f}/10"))
     return "\n".join(lines)
 
 
 def run(args) -> int:
     fetched = fetch_marine(geo.GRID_POINTS, proxy=args.proxy)
-    print("[OK] Open-Meteo Marine, 5 strait points, 14-day daily max wave height")
+    print(tr("[OK] Open-Meteo Marine, 5 strait points, 14-day daily max wave height"))
     print(render_table(fetched))
     print()
     print(render_month_table())
-    print("GZEI is a heuristic composite index, not an intelligence product.")
+    print(tr("GZEI is a heuristic composite index, not an intelligence product."))
     return 0

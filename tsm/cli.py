@@ -4,7 +4,7 @@
 import argparse
 import sys
 
-from tsm import __version__
+from tsm import __version__, i18n
 
 
 def cmd_version(_args):
@@ -79,6 +79,8 @@ def main(argv=None):
     _reconfigure_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
+    # language: TSM_LANG env > GUI settings lang field > system locale
+    i18n.set_lang(i18n.resolve_lang())
     _bootstrap_seed()
 
     if args.command == "version":
@@ -116,7 +118,7 @@ def main(argv=None):
     try:
         return run(args) or 0
     except KeyboardInterrupt:
-        print("\n[OK] interrupted, exiting")
+        print("\n[OK] " + i18n.tr("interrupted, exiting"))
         return 130
 
 

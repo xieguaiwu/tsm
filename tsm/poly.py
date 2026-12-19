@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from tsm import paths, sources
+from tsm.i18n import tr
 
 POLY_SLUGS = [
     "china-x-taiwan-military-clash-before-2027",
@@ -132,20 +133,21 @@ def _vol(v: float) -> str:
 def render(snap: dict) -> str:
     lines = []
     if snap["prob"] is None:
-        lines.append("[WARN] no prediction-market data (all sources unreachable, "
-                     "no cached snapshot)")
+        lines.append(tr("[WARN] no prediction-market data (all sources unreachable, "
+                        "no cached snapshot)"))
         return "\n".join(lines)
     origin = snap.get("source", "live")
     if origin == "cached":
         age_min = int((time.time() - snap.get("updatedAt", 0)) / 60)
-        lines.append(f"[WARN] live sources unreachable; showing cached snapshot "
-                     f"(age {age_min} min)")
-    lines.append(f"blended P(动武) = {snap['prob'] * 100:.1f}%  [{origin}]")
+        lines.append(tr(f"[WARN] live sources unreachable; showing cached snapshot "
+                        f"(age {age_min} min)"))
+    lines.append(tr(f"blended P(动武) = {snap['prob'] * 100:.1f}%  [{origin}]"))
     probs = [s["prob"] for s in snap["sources"]]
     if len(probs) >= 2:
-        lines.append(f"source spread: {min(probs) * 100:.1f}% – {max(probs) * 100:.1f}%")
+        lines.append(tr(f"source spread: {min(probs) * 100:.1f}% – {max(probs) * 100:.1f}%"))
     for s in snap["sources"]:
         w = POLY_WEIGHT if s["kind"] == "real" else MANI_WEIGHT
+        # per-source lines carry raw market data (question/URL) — not translated
         lines.append(f"  {s['name']:<10} {s['prob'] * 100:5.1f}%  w={w}  "
                      f"vol={_vol(s['volume'])}  {s['url']}")
     return "\n".join(lines)
@@ -154,5 +156,5 @@ def render(snap: dict) -> str:
 def run(args) -> int:
     snap = gather(proxy=args.proxy)
     print(render(snap))
-    print("Market odds are crowd beliefs, not forecasts; play money is down-weighted.")
+    print(tr("Market odds are crowd beliefs, not forecasts; play money is down-weighted."))
     return 0
