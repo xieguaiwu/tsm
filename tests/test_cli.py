@@ -8,7 +8,7 @@ from tsm.cli import build_parser
 
 @pytest.mark.parametrize("argv", [
     ["wx"], ["air"], ["sat"], ["index"], ["mnd"], ["poly"],
-    ["watch"],
+    ["watch"], ["serve"],
     ["zones", "list"],
     ["zones", "add", "--name", "X", "--end", "2026-12-31"],
     ["zones", "rm", "--name", "X"],

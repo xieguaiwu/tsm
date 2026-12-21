@@ -74,8 +74,27 @@ CLI 启动时自动把 stdout/stderr 重配置为 UTF-8（cp936/cp1252 控制台
 | `tsm watch` | 循环单行状态：`GZEI | wave_max | aircraft`，`--interval` 分钟、`--cycles` 次数 | 同上 |
 | `tsm zones list/add/rm` | 管理手工禁航区/演训登记（`--name --end YYYY-MM-DD --source`） | zones.json |
 | `tsm gui` | **tkinter 图形界面**：九个标签页覆盖全部数据层，线程安全抓取，离线可看上次简报快照 | 全部源 |
+| `tsm serve` | **Web 仪表盘**（浏览器打开）：海峡示意图、图表、全部层 + GZEI——与 PWA 同一套引擎 | 全部源 |
 
 全局 `--proxy http://127.0.0.1:7897`；缺省读 http_proxy/https_proxy 环境变量。
+
+## Web 仪表盘（`tsm serve`）
+
+`tsm serve [--port 8626] [--host 127.0.0.1] [--no-browser] [--proxy URL]` 启动本地 Web 仪表盘（stdlib `http.server`，零新依赖）并自动开浏览器：
+
+- **单页内嵌、无 CDN**：海峡示意图（中线/马祖/金门/海缆示意路由/实时军机点）、GZEI 大数字 + 分量条、MND 30 天柱图、14 天海况柱图、空情/海缆/市场/区域卡。
+- 每张卡独立失败（源连不上不崩页面）；内置 繁/简 切换。
+- 默认只绑 127.0.0.1；`--host 0.0.0.0` 可开放给局域网（手机同 Wi-Fi 打开）。
+- tkinter `gui` 继续完全支持；Linux 上 `serve` 是更好看的默认（不需要 python3-tk）。
+
+## PWA（手机端，免商店）
+
+`pwa/` 是可安装的渐进式 Web 应用——同样的数据层，手机优先布局，离线壳可用，资料仅存本机：
+
+- 自动托管在 `https://xieguaiwu.github.io/tsm/`（工作流 `pwa-pages.yml`），也可用下面的 relay worker 自托管。
+- Open-Meteo/Manifold/OpenSky/Polymarket 由浏览器直连；两个官方页（国防部/数位部）无 CORS 標頭，走**窄白名单 relay worker**（`worker/`，仅 mnd.gov.tw + moda.gov.tw + OpenSky + Polymarket 四个域）——三條命令部署自己的：`npm i -g wrangler && wrangler login && wrangler deploy`（见 `worker/README.md`）。
+- 无 worker 时自动降级：GZEI 回退 OpenSky 层（低置信）、海缆卡显示最近缓存、国防部保內置 421 天种子。
+- `pwa/tsm_core.js` 的 JS 解析器是 Python 版 1:1 移植，每次推送都用仓库 fixtures 对拍（`node pwa/tests/run_tests.mjs`）。
 
 ## 图形界面（`tsm gui`）
 

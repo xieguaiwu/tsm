@@ -51,6 +51,15 @@ def build_parser():
     sp_rep = add("report", help="daily brief: all layers + GZEI + JSON snapshot")
     sp_rep.add_argument("--no-save", action="store_true", help="skip JSON snapshot")
     add("gui", help="tkinter GUI (zero-dependency, 3-platform)")
+    from tsm import webui as _webui
+    sp_serve = add("serve", help="local web dashboard (browser, zero-dependency)")
+    sp_serve.add_argument("--port", type=int, default=_webui.DEFAULT_PORT,
+                          help=f"port to listen on (default {_webui.DEFAULT_PORT})")
+    sp_serve.add_argument("--host", default="127.0.0.1",
+                          help="bind address (default 127.0.0.1; "
+                               "0.0.0.0 exposes to the LAN)")
+    sp_serve.add_argument("--no-browser", action="store_true",
+                          help="do not auto-open the browser")
     sub.add_parser("version", help="print version")
     return p
 
@@ -111,6 +120,8 @@ def main(argv=None):
         from tsm.report import run
     elif args.command == "gui":
         from tsm.gui import run
+    elif args.command == "serve":
+        from tsm.webui import run
     else:
         parser.print_usage(sys.stderr)
         return 2

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tsm — 台海動態監測</title>
+<meta name="description" content="台海公開資料聚合：國防部共機統計、空情、海況、海纜、市場賠率、GZEI 灰色地帶升級指數。零金鑰，資料僅存本機。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#161b22">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--edge:#30363d;--fg:#e6edf3;--dim:#8b949e;
+--acc:#58a6ff;--red:#f85149;--org:#d29922;--grn:#3fb950;--mag:#bc8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:14px/1.45 system-ui,-apple-system,"Noto Sans TC",sans-serif;
+-webkit-tap-highlight-color:transparent}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+padding:10px 14px;background:var(--card);border-bottom:1px solid var(--edge);
+position:sticky;top:0;z-index:5}
+header h1{font-size:15px;margin:0 auto 0 0}
+button{background:var(--edge);color:var(--fg);border:1px solid var(--edge);
+border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px}
+button:hover{border-color:var(--acc)} button:disabled{opacity:.45;cursor:wait}
+main{max-width:640px;margin:0 auto;padding:10px;display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:10px;
+padding:12px 14px;min-width:0}
+.card h2{font-size:12.5px;margin:0 0 8px;color:var(--dim);font-weight:600;letter-spacing:.4px}
+.hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#gzei{font-size:52px;font-weight:700;line-height:1}
+.pill{border-radius:20px;padding:3px 12px;font-size:13px;font-weight:600;display:inline-block;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:3px 6px;border-bottom:1px solid var(--edge)}
+th{color:var(--dim);font-weight:600}
+.stats{display:flex;gap:16px;flex-wrap:wrap}
+.stat .n{font-size:24px;font-weight:700}.stat .l{font-size:10.5px;color:var(--dim)}
+.muted{color:var(--dim);font-size:12px}
+.err{color:var(--red);font-size:12px}.ok{color:var(--grn)}
+input{background:var(--bg);color:var(--fg);border:1px solid var(--edge);
+border-radius:6px;padding:6px 8px;font-size:13px}
+footer{color:var(--dim);font-size:11px;padding:8px 12px;line-height:1.5}
+svg .coast{fill:#1c2a3a;stroke:#3d6a8f;stroke-width:1.2}
+svg .mid{stroke:var(--red);stroke-width:1.4;stroke-dasharray:6 5;fill:none}
+svg .cable{stroke:var(--mag);stroke-width:1.3;fill:none;stroke-dasharray:2 3}
+svg text{fill:var(--dim);font-size:10px}
+.note{font-size:11px;color:var(--org)}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--edge);
+border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+.lvl-low{background:#123d29;color:var(--grn)} .lvl-elev{background:#3d2e12;color:var(--org)}
+.lvl-med{background:#3d2500;color:#e3a008} .lvl-high{background:#43141a;color:var(--red)}
+.lvl-ext{background:#5c0f14;color:#fff}
+.gauge{height:7px;background:var(--edge);border-radius:4px;overflow:hidden;flex:1}
+.gauge>i{display:block;height:100%;background:var(--acc)}
+#install{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>🛡 <span data-k="title">台海動態監測</span></h1>
+<span class="muted" id="upd"></span>
+<button id="langBtn">繁 / 简</button>
+<button id="refreshBtn" data-k="refresh">更新</button>
+<button id="cfgBtn">⚙</button>
+</header>
+<main>
+<div class="card hero">
+<div><div class="stat"><div class="l" data-k="gzei">灰色地帶升級指數 GZEI</div>
+<div id="gzei">--</div><div id="gzeiLvl" class="pill lvl-low">--</div>
+<div class="muted" id="gzeiConf"></div></div></div>
+<div style="flex:1;min-width:200px" id="gzeiParts"></div>
+<button id="install" data-k="install">安裝到主畫面</button>
+</div>
+<div class="card">
+<h2 data-k="map">台海示意圖</h2>
+<div id="map" style="max-width:620px"></div>
+<div class="muted" data-k="mapNote">示意圖，非測繪產品；軍機分類為啟發式、低信心。</div>
+</div>
+<div class="card"><h2 data-k="mnd">國防部官方統計</h2><div id="mnd"></div></div>
+<div class="card"><h2 data-k="sea">海況</h2><div id="sea"></div></div>
+<div class="card"><h2 data-k="air">空情即時</h2><div id="air"></div></div>
+<div class="card"><h2 data-k="cable">海纜</h2><div id="cable"></div></div>
+<div class="card"><h2 data-k="mk">市場 P(動武)</h2><div id="mk"></div></div>
+<div class="card"><h2 data-k="zones">區域登記</h2><div id="zones"></div></div>
+</main>
+<footer id="ft">GZEI 是啟發式合成指標，非情報產品。資料來源：國防部每日即時軍事動態、Open-Meteo Marine、OpenSky、數位發展部、Polymarket/Manifold。PWA 版：資料僅存於本機裝置。</footer>
+<script src="tsm_core.js"></script>
+<script>
+"use strict";
+var T = window.TSM;
+var LANG = /^(zh(-|_)?(TW|HK|MO)|.*Hant)/i.test(navigator.language) ? "tw" : "cn";
+var S = {
+tw:{title:"台海動態監測",refresh:"更新",gzei:"灰色地帶升級指數 GZEI",install:"安裝到主畫面",
+map:"台海示意圖（軍機即時／中線／海纜）",mapNote:"示意圖，非測繪產品；軍機分類為啟發式、低信心。",
+mnd:"國防部官方統計",sea:"海況",air:"空情即時",cable:"海纜",mk:"市場 P(動武)",zones:"區域登記",
+sorties:"共機(7日均值)",crossed:"越中線",naval:"共艦",days:"天資料",wave:"最大浪高 m",
+calm:"適航日(<1.25m)",month:"月份窗口",inAir:"架在空",mil:"軍機",sus:"疑似",civ:"民航",
+active:"活動故障",cached:"快取",prob:"混合機率",add:"新增",rm:"移除",name:"名稱",end:"結束日",
+src:"來源",unreach:"無法連線",conf:"信心",loading:"取得中…",needWorker:"需設定代理伺服器（⚙）",
+military:"軍機",suspect:"疑似",civil:"民航",unknown:"不明",callsign:"呼號",reason:"判定依據"},
+cn:{title:"台海动况监测",refresh:"刷新",gzei:"灰色地带升级指数 GZEI",install:"安装到主画面",
+map:"台海示意图（军机即时／中线／海缆）",mapNote:"示意图，非测绘产品；军机分类为启发式、低置信。",
+mnd:"国防部官方统计",sea:"海况",air:"空情即时",cable:"海缆",mk:"市场 P(动武)",zones:"区域登记",
+sorties:"共机(7日均值)",crossed:"越中线",naval:"共舰",days:"天数据",wave:"最大浪高 m",
+calm:"适航日(<1.25m)",month:"月份窗口",inAir:"架在空",mil:"军机",sus:"疑似",civ:"民航",
+active:"活动故障",cached:"缓存",prob:"混合概率",add:"添加",rm:"移除",name:"名称",end:"结束日",
+src:"来源",unreach:"无法连接",conf:"置信",loading:"获取中…",needWorker:"需设置代理服务器（⚙）",
+military:"军机",suspect:"疑似",civil:"民航",unknown:"不明",callsign:"呼号",reason:"判定依据"}};
+function t(k){return S[LANG][k]||k}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(n,d){return (n==null||isNaN(n))?"--":Number(n).toFixed(d==null?1:d)}
+var WORKER = localStorage.getItem("tsmWorker") || "";
+function relay(url){
+  if(!WORKER) return null;
+  return WORKER.replace(/\/$/,"") + "/relay?u=" + encodeURIComponent(url);
+}
+function needRelay(){return !WORKER}
+function fJ(url){return fetch(url).then(function(r){return r.json()})}
+var CLS_COLOR={military:"#f85149",suspect:"#d29922",civil:"#8b949e",unknown:"#30363d"};
+var LVL_CLS={"极高":"lvl-ext","高":"lvl-high","中":"lvl-med","中低":"lvl-elev","低":"lvl-low"};
+var BBOX={w:117,s:21,e:124,n:26.5}, W_=620, H_=400;
+function px(lon,lat){return[(lon-BBOX.w)/(BBOX.e-BBOX.w)*W_,(BBOX.n-lat)/(BBOX.n-BBOX.s)*H_]}
+function poly(pts){return pts.map(function(p){var q=px(p[0],p[1]);
+return q[0].toFixed(1)+","+q[1].toFixed(1)}).join(" ")}
+var MAINLAND=[[119.6,26.5],[119.6,25.9],[119.75,25.2],[119.0,24.6],[118.1,24.5],[117.6,23.8],[117.3,23.2],[117.3,21.0]];
+var TAIWAN=[[121.55,26.5],[121.5,25.3],[121.0,25.0],[120.55,24.4],[120.2,23.5],[120.4,22.7],[120.7,21.9],[120.9,21.0]];
+var CABLES=[
+ {n:"臺馬",pts:[[121.45,25.18],[120.6,25.8],[119.95,26.16]]},
+ {n:"淡水-福州",pts:[[121.45,25.18],[120.4,25.4],[119.68,25.95]]}];
+var lastAir=null;
+function drawMap(){var s='<svg viewBox="0 0 '+W_+" "+H_+'" style="width:100%;height:auto">';
+s+='<rect width="'+W_+'" height="'+H_+'" fill="#0a0f14" rx="8"/>';
+s+='<polygon class="coast" points="'+poly(MAINLAND)+" "+px(117,26.5)[0]+","+px(117,26.5)[1]+" "+px(117,21)[0]+","+px(117,21)[1]+'"/>';
+s+='<polygon class="coast" points="'+poly(TAIWAN)+" "+px(124,21)[0]+","+px(124,21)[1]+" "+px(124,26.5)[0]+","+px(124,26.5)[1]+'"/>';
+var m1=px(121.5,26.5),m2=px(118,23);
+s+='<line class="mid" x1="'+m1[0]+'" y1="'+m1[1]+'" x2="'+m2[0]+'" y2="'+m2[1]+'"/>';
+var p=px(119.95,26.16);s+='<text x="'+(p[0]-8)+'" y="'+(p[1]-8)+'">馬祖</text>';
+p=px(118.33,24.43);s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#30363d"/><text x="'+(p[0]+5)+'" y="'+(p[1]+4)+'">金門</text>';
+CABLES.forEach(function(c){s+='<polyline class="cable" points="'+poly(c.pts)+'"/>'});
+var lab=px(119.2,24.9);
+s+='<text x="'+lab[0]+'" y="'+lab[1]+'" transform="rotate(-62 '+lab[0]+" "+lab[1]+')" style="fill:#f85149">'+(LANG==="tw"?"海峽中線":"海峡中线")+"</text>";
+if(lastAir&&lastAir.detail){lastAir.detail.forEach(function(a){
+if(a.lat==null||a.lon==null||a.lon<BBOX.w||a.lon>BBOX.e||a.lat<BBOX.s||a.lat>BBOX.n)return;
+var q=px(a.lon,a.lat);
+s+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="4" fill="'+
+(CLS_COLOR[a["class"]]||"#30363d")+'"><title>'+esc(a.callsign||"?")+" "+esc(a["class"])+"</title></circle>"})}
+var c=px(121.45,25.18);s+='<text x="'+(c[0]+6)+'" y="'+c[1]+'">淡水</text>';
+var g=px(119.6,25.9);s+='<text x="'+(g[0]-34)+'" y="'+g[1]+'">福州</text>';
+s+="</svg>";document.getElementById("map").innerHTML=s}
+
+/* ── zones (localStorage) ── */
+function zonesAll(){try{return JSON.parse(localStorage.getItem("tsmZones")||"[]")}catch(_){return[]}}
+function zonesActive(){var today=new Date().toISOString().slice(0,10);
+return zonesAll().filter(function(z){return (z.end_date||"0000")>=today}).length}
+function renderZones(){var h='<div class="muted">'+t("active")+": "+zonesActive()+"</div>";
+zonesAll().forEach(function(z){h+='<div style="display:flex;gap:8px;align-items:center;margin:5px 0">'+
+"<b>"+esc(z.name)+"</b><span class=\"muted\">"+esc(z.end_date)+"</span>"+
+'<button style="padding:2px 8px;font-size:11px" onclick="rmZone(\''+esc(z.name)+"')\">"+t("rm")+"</button></div>"});
+h+='<form onsubmit="return addZone(event)"><input id="zn" placeholder="'+t("name")+
+'" size="10" required><input id="ze" placeholder="YYYY-MM-DD" size="10" required>'+
+'<input id="zs" placeholder="'+t("src")+'" size="8"><button>'+t("add")+"</button></form>";
+document.getElementById("zones").innerHTML=h}
+function addZone(ev){ev.preventDefault();
+var zs=zonesAll();zs=zs.filter(function(z){return z.name!==zn.value});
+zs.push({name:zn.value,end_date:ze.value,source:zs_&&zs_.value||""});
+localStorage.setItem("tsmZones",JSON.stringify(zs));renderZones();computeIndex();return false}
+function rmZone(n){var zs=zonesAll().filter(function(z){return z.name!==n});
+localStorage.setItem("tsmZones",JSON.stringify(zs));renderZones();computeIndex()}
+
+/* ── MND: seed CSV + online merge ── */
+function parseCsv(text){var rows={};text.trim().split(/\r?\n/).slice(1).forEach(function(line){
+var c=line.split(",");if(c.length>=6&&c[0])rows[c[0]]={
+date:c[0],aircraft_total:+c[1]||0,crossed_median:+c[2]||0,
+entered_adiz:+c[3]||0,vessels_naval:+c[4]||0,vessels_official:+c[5]||0}});return rows}
+function mean7(rows){var days=Object.keys(rows).sort().slice(-7);if(!days.length)
+return{days:0,aircraft:0,crossed_median:0,naval:0,aircraftList:[]};
+var n=days.length,s={a:0,c:0,v:0};days.forEach(function(d){s.a+=rows[d].aircraft_total;
+s.c+=rows[d].crossed_median;s.v+=rows[d].vessels_naval});
+return{days:n,aircraft:s.a/n,crossed_median:s.c/n,naval:s.v/n,
+aircraftList:days.map(function(d){return rows[d].aircraft_total})}}
+var mndState={rows:null,online:0,err:null};
+function loadMnd(){
+var p1=fetch("mnd_seed.csv").then(function(r){return r.text()}).then(parseCsv)
+  .catch(function(){return{}});
+var online = needRelay() ? Promise.resolve([]) :
+  T.fetchLatestMnd(3,function(u){return relay(u)}).catch(function(e){
+    mndState.err=e.message||String(e);return[]});
+return Promise.all([p1,online]).then(function(res){
+var rows=res[0];res[1].forEach(function(r){rows[r.date]=r});   // online wins
+mndState.rows=rows;mndState.online=res[1].length;renderMnd();computeIndex();
+})}
+
+function renderMnd(){var e=document.getElementById("mnd");
+if(mndState.err&&!mndState.online&&!Object.keys(mndState.rows||{}).length){
+e.innerHTML='<span class="err">'+esc(mndState.err)+"</span>";return}
+var r=mean7(mndState.rows||{});
+var h='<div class="stats"><div class="stat"><div class="n">'+fmt(r.aircraft)+
+'</div><div class="l">'+t("sorties")+'</div></div><div class="stat"><div class="n">'+
+fmt(r.crossed_median)+'</div><div class="l">'+t("crossed")+'</div></div>'+
+'<div class="stat"><div class="n">'+fmt(r.naval,1)+'</div><div class="l">'+t("naval")+
+'</div></div><div class="stat"><div class="n">'+Object.keys(mndState.rows||{}).length+
+'</div><div class="l">'+t("days")+'</div></div></div>';
+if(mndState.online)h+='<div class="muted ok">+ '+mndState.online+" online</div>";
+if(mndState.err)h+='<div class="note">'+esc(mndState.err)+"</div>";
+if(needRelay())h+='<div class="muted">'+t("needWorker")+"</div>";
+var tail=r.aircraftList||[];
+if(tail.length>1){var maxV=30,cw=520/tail.length,bars="";
+tail.forEach(function(v,i){var bh=(v/maxV)*70;
+bars+='<rect x="'+(i*cw)+'" y="'+(70-Math.min(70,bh))+'" width="'+(cw-2)+'" height="'+
+Math.min(70,bh)+'" fill="#58a6ff"/>'});
+h+='<svg viewBox="0 0 520 72" style="width:100%;margin-top:6px">'+bars+"</svg>"}
+e.innerHTML=h}
+
+/* ── sea: Open-Meteo direct ── */
+var GRID=[[25.0,119.5],[24.5,120.0],[23.5,119.0],[24.0,119.8],[25.5,120.5]];
+var seaState={waves:null,ok:0};
+function loadSea(){
+return Promise.all(GRID.map(function(pt){
+var u="https://marine-api.open-meteo.com/v1/marine?latitude="+pt[0]+"&longitude="+pt[1]+
+"&daily=wave_height_max&forecast_days=14&timezone=Asia%2FTaipei";
+return fJ(u).then(function(d){return{ok:true,w:d.daily.wave_height_max}})})
+).then(function(rs){var ok=rs.filter(function(r){return r.ok&&r.w});
+seaState.ok=ok.length;seaState.waves=ok.length?ok[0].w:null;renderSea();computeIndex();
+}).catch(function(){seaState.waves=null;seaState.ok=0;renderSea();computeIndex()})}
+function renderSea(){var e=document.getElementById("sea");
+var w=seaState.waves;
+var h='<div class="muted">'+t("wave")+"（"+seaState.ok+"/5）</div>";
+if(w&&w.length){var maxV=Math.max.apply(null,w.concat([2]));
+h+='<svg viewBox="0 0 560 90" style="width:100%">';
+w.forEach(function(v,i){var bh=Math.max(2,(v/maxV)*62);
+h+='<rect x="'+(i*40)+'" y="'+(62-bh)+'" width="30" height="'+bh+'" fill="'+
+(v<1.25?'#3fb950':v<2.5?'#d29922':'#f85149')+'"><title>D+'+i+" "+fmt(v,2)+'m</title></rect>';
+h+='<text x="'+(i*40)+'" y="78" font-size="9">'+i+"</text>"});
+h+="</svg>";h+='<div class="muted">'+t("calm")+"： "+
+w.filter(function(v){return v!=null&&v<1.25}).length+"/14</div>"}
+else h+='<div class="err">'+t("unreach")+"</div>";
+h+='<div class="muted" style="margin-top:8px">'+t("month")+"</div>"+'<svg viewBox="0 0 560 60" style="width:100%">';
+Object.keys(T.MONTH_WINDOW_SCORES).forEach(function(m,i){var v=T.MONTH_WINDOW_SCORES[m];
+h+='<rect x="'+(i*40)+'" y="'+(40-(v/10)*34)+'" width="30" height="'+((v/10)*34)+
+'" fill="#58a6ff" opacity="'+(v>=7?"1":".45")+'"/><text x="'+(i*40)+'" y="56" font-size="9">'+m+"</text>"});
+h+="</svg>";e.innerHTML=h}
+
+/* ── air: OpenSky (no permissive CORS → relay when a worker is set) ── */
+var OPENSKY_URL="https://opensky-network.org/api/states/all?lamin=21&lomin=117&lamax=26.5&lomax=124";
+function loadAir(){var e=document.getElementById("air");
+e.innerHTML='<span class="spin"></span>';
+var u = WORKER ? relay(OPENSKY_URL) : OPENSKY_URL;
+return fJ(u).then(function(payload){
+var out=[];(payload.states||[]).forEach(function(row){if(row.length<11)return;
+var st={icao24:row[0],callsign:(row[1]||"").trim(),lon:row[5],lat:row[6],
+baro_alt:row[7],velocity:row[9]};
+var cls=classify(st);out.push({callsign:st.callsign,"class":cls[0],reason:cls[1],
+lat:st.lat,lon:st.lon})});
+lastAir={detail:out};drawMap();renderAir(out);computeIndex();
+}).catch(function(){lastAir=null;drawMap();e.innerHTML='<span class="err">'+t("unreach")+"</span>"})}
+function classify(st){var c=(st.callsign||"").toUpperCase();
+if(/^\d{3,4}$/.test(c))return["suspect","numeric callsign"];
+if(/^(RCH|SENTRY|DRAGON|JANET|BOLT|MAGMA|TTRA|HOMER|VIPER|PIVOT)/.test(c))
+return["military","callsign prefix"];
+return c?["civil","no indicator"]:["unknown","empty"]}
+
+function renderAir(list){var e=document.getElementById("air");
+var s={total:list.length,military:0,suspect:0,civil:0};
+list.forEach(function(a){s[a["class"]]=(s[a["class"]]||0)+1});
+var h='<div class="stats"><div class="stat"><div class="n">'+s.total+'</div><div class="l">'+
+t("inAir")+'</div></div><div class="stat"><div class="n" style="color:#f85149">'+
+s.military+'</div><div class="l">'+t("mil")+'</div></div><div class="stat"><div class="n" style="color:#d29922">'+
+s.suspect+'</div><div class="l">'+t("sus")+'</div></div></div>';
+var rows=list.filter(function(a){return a["class"]==="military"||a["class"]==="suspect"});
+if(rows.length){var h='<table style="margin-top:6px"><tr><th>'+t("callsign")+"</th><th>"+
+t("conf")+"</th></tr>";
+rows.slice(0,10).forEach(function(a){h+="<tr><td>"+esc(a.callsign||"—")+
+"</td><td style=\"color:"+CLS_COLOR[a["class"]]+'">'+t(a["class"])+"</td></tr>"});
+h+="</table>"}e.innerHTML=h}
+
+/* ── cable: MODA via relay ── */
+function loadCable(){var e=document.getElementById("cable");
+if(needRelay()){var c=null;try{c=JSON.parse(localStorage.getItem("tsmCable")||"null")}catch(_){}
+if(c){renderCable(c.faults,true)}else e.innerHTML='<span class="muted">'+t("needWorker")+"</span>";
+return}
+e.innerHTML='<span class="spin"></span>';
+fetch(relay(T.MODA_URL)).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);
+return r.text()}).then(function(html){
+var faults=T.parseFaults(html);var rec={faults:faults,ts:Date.now()};
+localStorage.setItem("tsmCable",JSON.stringify(rec));renderCable(faults,false);
+}).catch(function(){var c=null;try{c=JSON.parse(localStorage.getItem("tsmCable")||"null")}catch(_){}
+if(c)renderCable(c.faults,true);else e.innerHTML='<span class="err">'+t("unreach")+"</span>"})}
+function renderCable(faults,cached){var e=document.getElementById("cable");
+var act=faults.filter(function(f){return f.status==="fault"});
+var h='<div class="stat"><div class="n">'+act.length+'</div><div class="l">'+t("active")+
+"</div></div>"+(cached?' <span class="pill lvl-elev">'+t("cached")+"</span>":"");
+if(act.length){h+='<table style="margin-top:6px"><tr><th>'+t("name")+"</th><th>"+
+t("end")+"</th></tr>";act.slice(0,6).forEach(function(f){h+="<tr><td>"+esc(f.name_zh)+"</td><td>"+
+esc(f.fault_date||"")+"</td></tr>"});h+="</table>"}else h+='<div class="muted ok">— 0 —</div>';
+e.innerHTML=h}
+
+/* ── markets ── */
+var POLY_SLUGS=["china-x-taiwan-military-clash-before-2027",
+"will-china-invade-taiwan-before-2027","will-china-invade-taiwan-by-june-30-2027"];
+function loadMk(){var e=document.getElementById("mk");e.innerHTML='<span class="spin"></span>';
+var poly=POLY_SLUGS.reduce(function(chain,slug){return chain.catch(function(){
+var u="https://gamma-api.polymarket.com/markets?slug="+slug;
+if(WORKER)u=relay(u);   // gamma lacks permissive CORS → use the worker relay
+return fJ(u).then(function(arr){
+if(!Array.isArray(arr)||!arr.length||arr[0].closed)throw new Error("skip");
+var prices=arr[0].outcomePrices;if(typeof prices==="string")prices=prices.split(",");
+var yes=parseFloat(prices[0]);if(!(yes>=0&&yes<=1))throw new Error("skip");
+return{name:"Polymarket",kind:"real",prob:yes}})})},Promise.reject());
+var mani=fJ("https://api.manifold.markets/v0/slug/will-china-attempt-to-invade-taiwan")
+.then(function(m){if(m.isResolved||!(m.probability>=0&&m.probability<=1))throw new Error("skip");
+return{name:"Manifold",kind:"play",prob:m.probability}});
+return Promise.allSettled([poly,mani]).then(function(rs){
+var found=rs.filter(function(r){return r.status==="fulfilled"}).map(function(r){return r.value});
+if(!found.length){e.innerHTML='<span class="err">'+t("unreach")+"</span>";return}
+var num=0,d=0;found.forEach(function(s){var w=s.kind==="real"?1.0:0.4;num+=s.prob*w;d+=w});
+var prob=num/d;
+var h='<div class="stat"><div class="n">'+(prob*100).toFixed(1)+'%</div><div class="l">'+
+t("prob")+'</div></div><div class="gauge"><i style="width:'+Math.min(100,prob*100)+'%"></i></div>';
+found.forEach(function(s){h+='<div class="muted" style="margin-top:6px">'+esc(s.name)+": "+
+(s.prob*100).toFixed(1)+"% ("+s.kind+")</div>"});
+e.innerHTML=h})}
+
+/* ── GZEI (client-side, ported formula) ── */
+function computeIndex(){var e=document.getElementById("gzeiParts");
+var rows=mndState.rows||{};var r=mean7(rows);
+var mndOk=r.days>0;
+var airNorm = mndOk ? T.clamp01(r.aircraft/T.AIR_SATURATION) : 0;
+var crossed = mndOk ? T.clamp01(r.crossed_median/T.CROSSED_SATURATION) : 0;
+var zAct=zonesActive();
+var w = seaState.waves && seaState.waves.length ?
+  seaState.waves.filter(function(v){return v!=null&&v<1.25}).length/seaState.waves.length : 0;
+var m=new Date().getMonth()+1;
+var comp={air_norm:airNorm,crossed_norm:crossed,
+naval_notam_norm:zAct?T.clamp01(zAct/T.NAVAL_SATURATION):0,
+sea_state_invasion_favor:w,month_factor:T.clamp01(T.MONTH_WINDOW_SCORES[m]/10),
+zones_present:zAct>0,air_fallback:!mndOk};
+var out=T.computeGzei(comp);
+document.getElementById("gzei").textContent=out.gzei!=null?out.gzei.toFixed(0):"--";
+var lv=document.getElementById("gzeiLvl");
+lv.textContent=out.level||"--";lv.className="pill "+(LVL_CLS[out.level]||"lvl-low");
+document.getElementById("gzeiConf").textContent=t("conf")+": "+out.confidence+
+(mndOk?"":" (OpenSky fallback)");
+var rowsH="";Object.keys(out.parts).forEach(function(k){var v=out.parts[k];
+rowsH+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0">'+
+'<span class="muted" style="width:120px;font-size:11px">'+esc(k)+
+(v.status!=="OK"?' <span class="note">'+v.status+"</span>":"")+'</span>'+
+'<div class="gauge"><i style="width:'+Math.min(100,v.value*100)+'%"></i></div></div>'});
+e.innerHTML=rowsH}
+
+/* ── plumbing ── */
+function setLoading(id){document.getElementById(id).innerHTML='<span class="spin"></span> '+t("loading")}
+function refreshAll(){var b=document.getElementById("refreshBtn");b.disabled=true;
+document.getElementById("upd").textContent=new Date().toLocaleTimeString();
+loadMnd().catch(function(){});
+loadSea();
+loadAir();
+loadCable();
+loadMk();
+renderZones();
+setTimeout(function(){b.disabled=false},2500)}
+document.getElementById("langBtn").onclick=function(){
+LANG=LANG==="tw"?"cn":"tw";document.querySelectorAll("[data-k]").forEach(function(el){
+el.textContent=t(el.dataset.k)});document.getElementById("ft").textContent=
+LANG==="tw"?"GZEI 是啟發式合成指標，非情報產品。PWA 版：資料僅存於本機裝置。":
+"GZEI 是启发式合成指标，非情报产品。PWA 版：资料仅存于本机装置。";
+refreshAll()};
+document.getElementById("refreshBtn").onclick=refreshAll;
+document.getElementById("cfgBtn").onclick=function(){
+var v=prompt("Cloudflare Worker URL\n(留空 = 直連無 CORS 的來源)",WORKER);
+if(v!==null){localStorage.setItem("tsmWorker",v.trim());WORKER=v.trim();refreshAll()}};
+if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"))
+navigator.serviceWorker.register("sw.js").catch(function(){});
+var deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();
+deferredPrompt=e;document.getElementById("install").style.display="inline-block"});
+document.getElementById("install").onclick=function(){
+if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;
+document.getElementById("install").style.display="none"}};
+refreshAll();
+</script>
+</body></html>

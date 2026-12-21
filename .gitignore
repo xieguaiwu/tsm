@@ -6,3 +6,6 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# pwa build artifact (copied in CI from tsm/data/)
+pwa/mnd_seed.csv

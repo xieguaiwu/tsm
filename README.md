@@ -37,6 +37,25 @@ Each zip includes a short `USAGE.txt` / `HOW-TO-RUN.txt` with the same steps. Al
 | `tsm zones` | Manual register of NOTAM/exercise zones (list/add/rm) | local zones.json |
 | `tsm watch` | Loop one-line status every N minutes | — |
 | `tsm gui` | **tkinter GUI**: nine tabs over every layer, thread-safe fetch, offline snapshot view | all |
+| `tsm serve` | **Web dashboard** in your browser: schematic strait map, charts, all layers + GZEI — same engine as the PWA | all |
+
+## Web dashboard (`tsm serve`)
+
+`tsm serve [--port 8626] [--host 127.0.0.1] [--no-browser] [--proxy URL]` starts a local web dashboard (stdlib `http.server`, no new dependencies) and opens it in your browser:
+
+- **One embedded page, no CDN**: schematic strait map (median line, Matsu/Kinmen, cable routes, live aircraft dots), GZEI hero with component bars, MND 30-day chart, 14-day sea-state bars, air/cable/markets/zones cards.
+- Every card fails independently (unreachable sources never break the page); zh-TW / zh-CN toggle built in.
+- Binds 127.0.0.1 by default; use `--host 0.0.0.0` to open it on the LAN (e.g. phone on the same Wi-Fi).
+- The tkinter `gui` remains fully supported; `serve` is the better-looking default on Linux (no python3-tk needed).
+
+## PWA (mobile, no app store)
+
+`pwa/` is an installable Progressive Web App — same data layers, mobile-first layout, offline shell, data stays on the device:
+
+- Hosted automatically at `https://xieguaiwu.github.io/tsm/` (workflow `pwa-pages.yml`), or self-hosted by the relay worker (below).
+- Open-Meteo / Manifold / OpenSky / Polymarket are fetched by the browser directly; the two official pages (MND, MODA) have no CORS headers, so they go through a **narrow allowlisted relay worker** (`worker/`, mnd.gov.tw + moda.gov.tw + OpenSky + Polymarket only) — deploy your own in 3 commands: `npm i -g wrangler && wrangler login && wrangler deploy` (see `worker/README.md`).
+- Without a worker the app degrades: GZEI falls back to the OpenSky layer (low confidence), cable card shows the last cached snapshot, MND keeps the bundled 421-day seed.
+- The JS parsers in `pwa/tsm_core.js` are 1:1 ports of the Python ones and are cross-validated against the repo's own fixtures on every push (`node pwa/tests/run_tests.mjs`).
 
 ## GUI (`tsm gui`)
 

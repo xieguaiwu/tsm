@@ -1,0 +1,9 @@
+# tsm relay worker — static PWA host + narrow CORS relay (mnd.gov.tw / moda.gov.tw only).
+# Deploy: npm i -g wrangler && wrangler login && wrangler deploy
+name = "tsm-pwa"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "../pwa"
+binding = "ASSETS"
